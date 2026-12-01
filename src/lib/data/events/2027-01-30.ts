@@ -7,4 +7,5 @@ export const event: Event = {
   venue: "StayOkay Oost Hostel",
   format: "paper",
   status: "upcoming",
+  registrationUrl: "https://topdeck.gg/event/stroopwafel-ipt-2",
 };
