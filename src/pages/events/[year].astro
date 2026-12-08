@@ -1,12 +1,14 @@
 ---
 // The yearly events list now lives in the season page (#events); old links
-// to /events/<year> are sent there.
-import { AVAILABLE_YEARS } from "@/lib/current-season";
+// to /events/<year> are sent there. A year with announced events but no
+// season page yet (no leg played) goes to the current season instead.
+import { AVAILABLE_YEARS, CURRENT_SEASON_YEAR, EVENT_YEARS } from "@/lib/current-season";
 
 export function getStaticPaths() {
-  return AVAILABLE_YEARS.map((year) => ({ params: { year: String(year) } }));
+  return EVENT_YEARS.map((year) => ({ params: { year: String(year) } }));
 }
 
 const { year } = Astro.params;
-return Astro.redirect(`/seasons/${year}#events`, 301);
+const target = AVAILABLE_YEARS.includes(Number(year)) ? year : CURRENT_SEASON_YEAR;
+return Astro.redirect(`/seasons/${target}#events`, 301);
 ---

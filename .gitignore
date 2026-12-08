@@ -46,7 +46,7 @@ scripts/__pycache__/*
 data/secrets.json
 
 # astro
-.astro/settings.json
+.astro/
 
 .idea/
 old_stuff/*

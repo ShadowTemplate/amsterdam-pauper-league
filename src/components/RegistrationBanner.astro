@@ -1,5 +1,6 @@
 ---
 import { EVENTS } from "@/lib/data-layer";
+import { formatDate } from "@/lib/utils";
 
 interface Props {
   /** stick just below the sticky header instead of scrolling away with the
@@ -9,9 +10,14 @@ interface Props {
 
 const { pinned = false } = Astro.props;
 
+// Soonest upcoming event. If registration is open, link to it; otherwise
+// just announce the event (linking to the events list).
 const nextEvent = EVENTS
-  .filter((e) => e.status === "upcoming" && e.registrationUrl)
-  .sort((a, b) => b.date.localeCompare(a.date))[0];
+  .filter((e) => e.status === "upcoming")
+  .sort((a, b) => a.date.localeCompare(b.date))[0];
+
+// Drop the trailing " – 2027" year suffix for display.
+const displayName = nextEvent?.name.replace(/\s+–\s+\d{4}$/, "");
 ---
 
 {
@@ -23,14 +29,23 @@ const nextEvent = EVENTS
       {/* brand book combo navy (#012031) on yellow (#D7CF08): "tolerated" for small text */}
       <div class="mx-auto max-w-screen-lg px-4 py-2.5 text-sm text-center font-medium">
         →{" "}
-        <a
-          href={nextEvent.registrationUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          class="underline underline-offset-4 hover:opacity-80 transition"
-        >
-          Registration for <strong>{nextEvent.name}</strong> is open!
-        </a>{" "}
+        {nextEvent.registrationUrl ? (
+          <a
+            href={nextEvent.registrationUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="underline underline-offset-4 hover:opacity-80 transition"
+          >
+            Registration for <strong>{displayName}</strong> is open!
+          </a>
+        ) : (
+          <a
+            href={`/events/${nextEvent.date.slice(0, 4)}`}
+            class="underline underline-offset-4 hover:opacity-80 transition"
+          >
+            The <strong>{displayName}</strong> is coming on {formatDate(nextEvent.date)}! Registration opens soon.
+          </a>
+        )}{" "}
         ←
       </div>
     </div>

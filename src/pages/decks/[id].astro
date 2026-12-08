@@ -3,7 +3,8 @@ import Layout from "@/layouts/Layout.astro";
 import CardName from "@/components/CardName.astro";
 import CardImageTile from "@/components/CardImageTile.astro";
 import { getDeck, getStaticDeckPaths } from "@/lib/decks";
-import { PLAYERS, getEvent } from "@/lib/data-layer";
+import { PLAYERS, getEvent, getEventDetail } from "@/lib/data-layer";
+import { CARD_IMAGES } from "@/lib/data/card-images";
 import { formatDate } from "@/lib/utils";
 import { groupCardsByType } from "@/lib/card-types";
 
@@ -42,6 +43,29 @@ const topDeckText = sideboardText
 const deckFileName = `${deck.pilotName} - ${deck.archetype}`.replace(/[\\/:*?"<>|]/g, "").trim() + ".txt";
 const deckUrl = new URL(`/decks/${id}/`, Astro.site).href;
 const buyDeckUrl = `https://pauperformance.market/wizard?deck=${deckUrl}`;
+
+const standing = getEventDetail(deck.eventSlug)?.standings.find(
+  (s) => s.player.toLowerCase() === deck.pilotName.toLowerCase()
+);
+const fieldSize = event?.playerCount ?? getEventDetail(deck.eventSlug)?.standings.length;
+const resultText = standing
+  ? `#${standing.position}${fieldSize ? ` / ${fieldSize}` : ""}`
+  : undefined;
+
+// Everything the "Download image" button needs to draw the deck picture (no prices on purpose).
+const toImageCards = (cards: typeof deck.mainDeck, type: string) =>
+  cards.map((card) => ({ name: card.name, quantity: card.quantity, type, src: CARD_IMAGES[card.name]?.front }));
+const imageData = {
+  pilot: deck.pilotName,
+  archetype: deck.archetype,
+  result: resultText,
+  eventName: event?.name ?? "Amsterdam Pauper League",
+  eventDate: event ? new Date(`${event.date}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "",
+  venue: event?.venue ?? "",
+  mainDeck: mainDeckGroups.flatMap((group) => toImageCards(group.cards, group.type)),
+  sideboard: sideboardGroups.flatMap((group) => toImageCards(group.cards, group.type)),
+};
+const imageFileName = deckFileName.replace(/\.txt$/, ".png");
 ---
 
 <Layout title={title}>
@@ -175,6 +199,14 @@ const buyDeckUrl = `https://pauperformance.market/wizard?deck=${deckUrl}`;
               role="menuitem"
             >
               <span class="deck-download-btn-label">TopDeck (.txt)</span>
+            </button>
+            <button
+              class="deck-image-btn flex w-full items-center px-3 py-1.5 text-left text-sm text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-60 disabled:cursor-wait"
+              data-filename={imageFileName}
+              data-image={JSON.stringify(imageData)}
+              role="menuitem"
+            >
+              <span class="deck-image-btn-label">Image (.png)</span>
             </button>
           </div>
         </div>
@@ -554,6 +586,40 @@ const buyDeckUrl = `https://pauperformance.market/wizard?deck=${deckUrl}`;
         }, 1600);
       }
     });
+  });
+
+  const imageBtn = document.querySelector<HTMLButtonElement>(".deck-image-btn");
+  const imageBtnLabel = imageBtn?.querySelector<HTMLElement>(".deck-image-btn-label") ?? null;
+
+  imageBtn?.addEventListener("click", async (e) => {
+    // Keep the menu open while the image is being drawn so progress stays visible.
+    e.stopPropagation();
+    if (imageBtn.disabled) return;
+    const originalLabel = imageBtnLabel?.textContent ?? "Image (.png)";
+    imageBtn.disabled = true;
+    if (imageBtnLabel) imageBtnLabel.textContent = "Creating image…";
+    let succeeded = true;
+    try {
+      // Loaded on demand so the canvas code only ships to people who use it.
+      const { renderDeckImage } = await import("@/lib/deck-image");
+      const blob = await renderDeckImage(JSON.parse(imageBtn.dataset.image ?? "{}"), import.meta.env.BASE_URL);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = imageBtn.dataset.filename ?? "deck.png";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      console.error(error);
+      succeeded = false;
+    }
+    imageBtn.disabled = false;
+    if (imageBtnLabel) imageBtnLabel.textContent = originalLabel;
+    closeDownloadMenu();
+    flashLabel(downloadToggleLabel, succeeded ? "Downloaded!" : "Image failed");
+    if (succeeded) flashHighlight(downloadToggle);
   });
 
   const VIEW_STORAGE_KEY = "deckListView";

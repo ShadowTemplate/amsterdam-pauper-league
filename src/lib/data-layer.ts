@@ -10,8 +10,9 @@ import type {
 } from "@/types";
 
 // ── Event imports ─────────────────────────────────────────────────────────────
-import { event as e20261212Event } from "@/lib/data/events/2026-12-12";
-import { event as e20261107Event } from "@/lib/data/events/2026-11-07";
+import { event as e20270213Event } from "@/lib/data/events/2027-02-13";
+import { event as e20270130Event } from "@/lib/data/events/2027-01-30";
+import { event as e20261107Event, eventDetail as e20261107Detail } from "@/lib/data/events/2026-11-07";
 import { event as e20261003Event, eventDetail as e20261003Detail } from "@/lib/data/events/2026-10-03";
 import { event as e20260905Event, eventDetail as e20260905Detail } from "@/lib/data/events/2026-09-05";
 import { event as e20260808Event, eventDetail as e20260808Detail } from "@/lib/data/events/2026-08-08";
@@ -55,7 +56,8 @@ export { _PLAYERS as PLAYERS, _PLAYER_DETAILS as PLAYER_DETAILS };
 // ── Assembled arrays ──────────────────────────────────────────────────────────
 
 export const EVENTS: Event[] = [
-  e20261212Event,
+  e20270213Event,
+  e20270130Event,
   e20261107Event,
   e20261003Event,
   e20260905Event,
@@ -87,6 +89,7 @@ export const EVENTS: Event[] = [
 ];
 
 export const EVENT_DETAILS: Record<string, EventDetail> = {
+  "2026-11-07": e20261107Detail,
   "2026-10-03": e20261003Detail,
   "2026-09-05": e20260905Detail,
   "2026-08-08": e20260808Detail,
