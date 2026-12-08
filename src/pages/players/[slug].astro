@@ -1,6 +1,8 @@
 ---
 import Layout from "@/layouts/Layout.astro";
 import CardName from "@/components/CardName.astro";
+import BurstBackground from "@/components/BurstBackground.astro";
+import BlockScroll from "@/components/BlockScroll.astro";
 import { PLAYERS, getPlayerDetail } from "@/lib/data-layer";
 import { findDeckByEventAndPilot } from "@/lib/decks";
 import { formatDate } from "@/lib/utils";
@@ -24,203 +26,233 @@ const playerSlugByName = Object.fromEntries(PLAYERS.map((p) => [p.name.toLowerCa
 ---
 
 <Layout title={title}>
-  <div class="container mx-auto max-w-screen-lg px-4 py-8">
-    <!-- Breadcrumb -->
-    <nav class="text-sm text-muted-foreground mb-4">
-      <a href="/players" class="hover:underline underline-offset-4">Players</a>
-      <span class="mx-2">›</span>{player.name}
-    </nav>
-
-    <h1 class="text-3xl font-bold mb-2">{player.name}</h1>
-    <p class="text-muted-foreground mb-8">Tournament results and statistics</p>
-
-    {detail ? (
-      <>
-        <!-- Stats row -->
-        <div class="flex gap-8 mb-8">
-          <div class="text-center">
-            <div class="text-3xl font-bold font-mono">{detail.stats.wins}</div>
-            <div class="text-sm text-muted-foreground">wins</div>
-          </div>
-          <div class="text-center">
-            <div class="text-3xl font-bold font-mono">{detail.stats.losses}</div>
-            <div class="text-sm text-muted-foreground">losses</div>
-          </div>
-          <div class="text-center">
-            <div class="text-3xl font-bold font-mono">{detail.stats.draws}</div>
-            <div class="text-sm text-muted-foreground">draws</div>
-          </div>
-          <div class="text-center">
-            <div class="text-3xl font-bold font-mono">{detail.stats.byes}</div>
-            <div class="text-sm text-muted-foreground">byes</div>
-          </div>
+  <!-- fixed background: the page content scrolls over it -->
+  <BurstBackground />
+  <main>
+    <!-- Player overview: one window high below the header, with the name,
+         stats, rival and worst matchup centred in it -->
+    <div id="overview" class="player-overview snap-block flex items-center justify-center">
+      <section class="flex w-full max-w-2xl flex-col items-center gap-6 px-4 py-8 text-center" aria-label="Player statistics">
+        <div>
+          <!-- Breadcrumb -->
+          <nav class="text-sm text-muted-foreground mb-3">
+            <a href="/players" class="hover:underline underline-offset-4">Players</a>
+            <span class="mx-2">›</span>{player.name}
+          </nav>
+          <h1 class="heading-display text-5xl sm:text-6xl mb-2">{player.name}</h1>
+          <p class="text-muted-foreground">Tournament results and statistics</p>
         </div>
 
-        <!-- Archetypes recap -->
-        {detail.archetypes.length > 0 && (
-          <div class="mb-8">
-            <h2 class="text-xl font-semibold mb-1">Archetypes played: {detail.archetypes.length}</h2>
-            <p class="text-sm text-muted-foreground">
-              {detail.archetypes.map((archetype, i) => (
-                <>
-                  {i > 0 && <span class="mx-2">&bull;</span>}
-                  <a
-                    href={`/archetypes/${archetype.slug}`}
-                    class="hover:underline underline-offset-4 whitespace-nowrap"
-                  >
-                    {archetype.count}x {archetype.name}
-                  </a>
-                </>
+        {detail ? (
+          <>
+            <!-- Stats -->
+            <div class="grid w-full grid-cols-2 gap-4 sm:grid-cols-4">
+              {[
+                [detail.stats.wins, "wins"],
+                [detail.stats.losses, "losses"],
+                [detail.stats.draws, "draws"],
+                [detail.stats.byes, "byes"],
+              ].map(([value, label]) => (
+                <div class="stat-card">
+                  <div class="heading-display text-4xl sm:text-5xl">{value}</div>
+                  <div class="text-sm text-muted-foreground">{label}</div>
+                </div>
               ))}
-            </p>
-          </div>
-        )}
-
-        <!-- Pet cards -->
-        {detail.petCards.length > 0 && (
-          <div class="mb-8">
-            <h2 class="text-xl font-semibold mb-1">Pet cards: {detail.petCards.length}</h2>
-            <p class="text-sm text-muted-foreground">
-              {detail.petCards.map((card, i) => (
-                <>
-                  {i > 0 && <span class="mx-2">&bull;</span>}
-                  <span class="whitespace-nowrap">
-                    <CardName name={card} />
-                  </span>
-                </>
-              ))}
-            </p>
-          </div>
-        )}
-
-        <!-- Rival -->
-        {detail.rival && (
-          <div class="mb-8">
-            <h2 class="text-xl font-semibold mb-1">
-              Rival:{" "}
-              <a
-                href={`/players/${detail.rival.slug}`}
-                class="hover:underline underline-offset-4"
-              >
-                {detail.rival.name}
-              </a>
-            </h2>
-            <p class="text-sm text-muted-foreground">
-              {detail.rival.gamesPlayed} games &bull; {detail.rival.winRate} win rate ({detail.rival.wins}-{detail.rival.losses}-{detail.rival.draws})
-            </p>
-          </div>
-        )}
-
-        <!-- Worst matchup -->
-        {detail.worstMatchup && (
-          <div class="mb-8">
-            <h2 class="text-xl font-semibold mb-1">
-              Worst matchup:{" "}
-              <a
-                href={`/archetypes/${detail.worstMatchup.slug}`}
-                class="hover:underline underline-offset-4"
-              >
-                {detail.worstMatchup.name}
-              </a>
-            </h2>
-            <p class="text-sm text-muted-foreground">
-              {detail.worstMatchup.losses} {detail.worstMatchup.losses === 1 ? "loss" : "losses"} in {detail.worstMatchup.matchesPlayed} {detail.worstMatchup.matchesPlayed === 1 ? "match" : "matches"} &bull; {detail.worstMatchup.winRate} win rate ({detail.worstMatchup.wins}-{detail.worstMatchup.losses}-{detail.worstMatchup.draws})
-            </p>
-          </div>
-        )}
-
-        <!-- Results per event -->
-        {detail.results.map((result) => {
-          const deck = findDeckByEventAndPilot(result.eventSlug, player.name, result.deck);
-          return (
-          <section class="mb-8">
-            <h2 class="text-xl font-semibold mb-1">
-              <a
-                href={`/events/${result.eventSlug}`}
-                class="hover:underline underline-offset-4 text-foreground"
-              >
-                {result.eventName}
-              </a>
-            </h2>
-            <p class="text-sm text-muted-foreground mb-3">
-              {formatDate(result.eventSlug)} &bull;{" "}
-              {result.position}th &bull;{" "}
-              {deck ? (
-                <a
-                  href={`/decks/${deck.id}`}
-                  class="hover:underline underline-offset-4 text-muted-foreground"
-                >
-                  {result.deck}
-                </a>
-              ) : (
-                <a
-                  href={`/archetypes/${result.deckSlug}`}
-                  class="hover:underline underline-offset-4 text-muted-foreground"
-                >
-                  {result.deck}
-                </a>
-              )}
-              {deck && <ManaIcons deck={deck} />}
-            </p>
-            <div class="w-full overflow-x-auto">
-              <table class="w-full text-sm border-collapse table-fixed">
-                <thead>
-                  <tr>
-                    <th class="text-left font-medium text-muted-foreground border-b border-border py-3 px-4 w-[10%]">Round</th>
-                    <th class="text-left font-medium text-muted-foreground border-b border-border py-3 px-4 w-[35%]">vs</th>
-                    <th class="text-left font-medium text-muted-foreground border-b border-border py-3 px-4 w-[35%]">Pilot</th>
-                    <th class="text-left font-medium text-muted-foreground border-b border-border py-3 px-4 w-[20%]">Result</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[...result.rounds]
-                    .sort((a, b) => b.round - a.round)
-                    .map((r) => (
-                      <tr class={r.result === "Win" ? "text-green-600 dark:text-green-400" : r.result === "Loss" ? "text-red-600 dark:text-red-400" : r.result === "Draw" ? "text-yellow-500 dark:text-yellow-400" : ""}>
-                        <td class="py-3 px-4 border-b border-border font-mono">{r.round}</td>
-                        <td class="py-3 px-4 border-b border-border">
-                          {(() => {
-                            const opponentDeck = findDeckByEventAndPilot(result.eventSlug, r.opponentPilot, r.opponentDeck);
-                            return (
-                              <>
-                                {opponentDeck ? (
-                                  <a href={`/decks/${opponentDeck.id}`} class="hover:underline underline-offset-4">
-                                    {r.opponentDeck}
-                                  </a>
-                                ) : (
-                                  <a href={`/archetypes/${r.opponentDeckSlug}`} class="hover:underline underline-offset-4">
-                                    {r.opponentDeck}
-                                  </a>
-                                )}
-                                {opponentDeck && <ManaIcons deck={opponentDeck} />}
-                              </>
-                            );
-                          })()}
-                        </td>
-                        <td class="py-3 px-4 border-b border-border">
-                          {(() => {
-                            const ps = r.opponentPilotSlug ?? playerSlugByName[r.opponentPilot.toLowerCase()];
-                            return ps ? (
-                              <a href={`/players/${ps}`} class="hover:underline underline-offset-4">
-                                {r.opponentPilot}
-                              </a>
-                            ) : r.opponentPilot;
-                          })()}
-                        </td>
-                        <td class="py-3 px-4 border-b border-border font-medium">{r.result}</td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
             </div>
-          </section>
-          );
-        })}
+
+            <!-- Rival -->
+            {detail.rival && (
+              <div>
+                <h2 class="heading-display text-xl mb-1">
+                  Rival:{" "}
+                  <a href={`/players/${detail.rival.slug}`} class="hover:underline underline-offset-4">
+                    {detail.rival.name}
+                  </a>
+                </h2>
+                <p class="text-sm text-muted-foreground">
+                  {detail.rival.gamesPlayed} games &bull; {detail.rival.winRate} win rate ({detail.rival.wins}-{detail.rival.losses}-{detail.rival.draws})
+                </p>
+              </div>
+            )}
+
+            <!-- Worst matchup -->
+            {detail.worstMatchup && (
+              <div>
+                <h2 class="heading-display text-xl mb-1">
+                  Worst matchup:{" "}
+                  <a href={`/archetypes/${detail.worstMatchup.slug}`} class="hover:underline underline-offset-4">
+                    {detail.worstMatchup.name}
+                  </a>
+                </h2>
+                <p class="text-sm text-muted-foreground">
+                  {detail.worstMatchup.losses} {detail.worstMatchup.losses === 1 ? "loss" : "losses"} in {detail.worstMatchup.matchesPlayed} {detail.worstMatchup.matchesPlayed === 1 ? "match" : "matches"} &bull; {detail.worstMatchup.winRate} win rate ({detail.worstMatchup.wins}-{detail.worstMatchup.losses}-{detail.worstMatchup.draws})
+                </p>
+              </div>
+            )}
+          </>
+        ) : (
+          <p class="text-muted-foreground">
+            Detailed match history coming soon for this player.
+          </p>
+        )}
+      </section>
+    </div>
+
+    {detail && (
+      <>
+        <!-- Archetypes played and pet cards -->
+        <section id="archetypes" class="snap-block mx-auto w-full max-w-screen-lg px-4 py-12">
+          <h2 class="heading-display text-4xl sm:text-5xl mb-6">Archetypes</h2>
+          <div class="space-y-6 rounded-xl border border-border bg-background/70 p-4 sm:p-6 backdrop-blur-sm">
+            {detail.archetypes.length > 0 && (
+              <div>
+                <h3 class="text-xl font-semibold mb-1">Archetypes played: {detail.archetypes.length}</h3>
+                <p class="text-sm text-muted-foreground">
+                  {detail.archetypes.map((archetype, i) => (
+                    <>
+                      {i > 0 && <span class="mx-2">&bull;</span>}
+                      <a
+                        href={`/archetypes/${archetype.slug}`}
+                        class="hover:underline underline-offset-4 whitespace-nowrap"
+                      >
+                        {archetype.count}x {archetype.name}
+                      </a>
+                    </>
+                  ))}
+                </p>
+              </div>
+            )}
+
+            {detail.petCards.length > 0 && (
+              <div>
+                <h3 class="text-xl font-semibold mb-1">Pet cards: {detail.petCards.length}</h3>
+                <p class="text-sm text-muted-foreground">
+                  {detail.petCards.map((card, i) => (
+                    <>
+                      {i > 0 && <span class="mx-2">&bull;</span>}
+                      <span class="whitespace-nowrap">
+                        <CardName name={card} />
+                      </span>
+                    </>
+                  ))}
+                </p>
+              </div>
+            )}
+          </div>
+        </section>
+
+        <!-- Results per event, newest first -->
+        <section id="results" class="snap-block mx-auto w-full max-w-screen-lg px-4 py-12">
+          <h2 class="heading-display text-4xl sm:text-5xl mb-6">Results</h2>
+          <div class="space-y-6">
+            {detail.results.map((result) => {
+              const deck = findDeckByEventAndPilot(result.eventSlug, player.name, result.deck);
+              return (
+              <article class="rounded-xl border border-border bg-background/70 p-4 backdrop-blur-sm">
+                <h3 class="text-xl font-semibold mb-1">
+                  <a
+                    href={`/events/${result.eventSlug}`}
+                    class="hover:underline underline-offset-4 text-foreground"
+                  >
+                    {result.eventName}
+                  </a>
+                </h3>
+                <p class="text-sm text-muted-foreground mb-3">
+                  {formatDate(result.eventSlug)} &bull;{" "}
+                  {result.position}th &bull;{" "}
+                  {deck ? (
+                    <a
+                      href={`/decks/${deck.id}`}
+                      class="hover:underline underline-offset-4 text-muted-foreground"
+                    >
+                      {result.deck}
+                    </a>
+                  ) : (
+                    <a
+                      href={`/archetypes/${result.deckSlug}`}
+                      class="hover:underline underline-offset-4 text-muted-foreground"
+                    >
+                      {result.deck}
+                    </a>
+                  )}
+                  {deck && <ManaIcons deck={deck} />}
+                </p>
+                <div class="w-full overflow-x-auto">
+                  <table class="w-full text-sm border-collapse table-fixed">
+                    <thead>
+                      <tr>
+                        <th class="text-left font-medium text-muted-foreground border-b border-border py-3 px-4 w-[10%]">Round</th>
+                        <th class="text-left font-medium text-muted-foreground border-b border-border py-3 px-4 w-[35%]">vs</th>
+                        <th class="text-left font-medium text-muted-foreground border-b border-border py-3 px-4 w-[35%]">Pilot</th>
+                        <th class="text-left font-medium text-muted-foreground border-b border-border py-3 px-4 w-[20%]">Result</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {[...result.rounds]
+                        .sort((a, b) => b.round - a.round)
+                        .map((r) => (
+                          <tr class={r.result === "Win" ? "text-green-600 dark:text-green-400" : r.result === "Loss" ? "text-red-600 dark:text-red-400" : r.result === "Draw" ? "text-yellow-500 dark:text-yellow-400" : ""}>
+                            <td class="py-3 px-4 border-b border-border font-mono">{r.round}</td>
+                            <td class="py-3 px-4 border-b border-border">
+                              {(() => {
+                                const opponentDeck = findDeckByEventAndPilot(result.eventSlug, r.opponentPilot, r.opponentDeck);
+                                return (
+                                  <>
+                                    {opponentDeck ? (
+                                      <a href={`/decks/${opponentDeck.id}`} class="hover:underline underline-offset-4">
+                                        {r.opponentDeck}
+                                      </a>
+                                    ) : (
+                                      <a href={`/archetypes/${r.opponentDeckSlug}`} class="hover:underline underline-offset-4">
+                                        {r.opponentDeck}
+                                      </a>
+                                    )}
+                                    {opponentDeck && <ManaIcons deck={opponentDeck} />}
+                                  </>
+                                );
+                              })()}
+                            </td>
+                            <td class="py-3 px-4 border-b border-border">
+                              {(() => {
+                                const ps = r.opponentPilotSlug ?? playerSlugByName[r.opponentPilot.toLowerCase()];
+                                return ps ? (
+                                  <a href={`/players/${ps}`} class="hover:underline underline-offset-4">
+                                    {r.opponentPilot}
+                                  </a>
+                                ) : r.opponentPilot;
+                              })()}
+                            </td>
+                            <td class="py-3 px-4 border-b border-border font-medium">{r.result}</td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                </div>
+              </article>
+              );
+            })}
+          </div>
+        </section>
       </>
-    ) : (
-      <p class="text-muted-foreground">
-        Detailed match history coming soon for this player.
-      </p>
     )}
-  </div>
+  </main>
+  <!-- one wheel gesture moves between overview, archetypes and results -->
+  <BlockScroll />
 </Layout>
+
+<style>
+  .player-overview {
+    min-height: calc(100vh - 3.5rem - var(--banner-h, 0px));
+    min-height: calc(100dvh - 3.5rem - var(--banner-h, 0px));
+  }
+
+  :global(html) {
+    scroll-padding-top: 3.5rem; /* blocks land clear of the sticky header */
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :global(html) {
+      scroll-behavior: smooth;
+    }
+  }
+</style>

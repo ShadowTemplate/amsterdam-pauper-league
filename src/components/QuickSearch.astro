@@ -14,14 +14,16 @@ interface Props {
   items: Item[];
   /** what is being searched, e.g. "players" */
   noun: string;
+  /** a smaller, quieter bar, for pages where the rest is already big */
+  compact?: boolean;
 }
 
-const { items, noun } = Astro.props;
+const { items, noun, compact = false } = Astro.props;
 // How many matches to show under the search bar
 const MAX_RESULTS = 8;
 
 // lower case without accents, so "vinicius" finds "Vinícius"
-const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 ---
 
 <div class="quick-search relative w-full" data-max-results={MAX_RESULTS}>
@@ -30,7 +32,10 @@ const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCa
     placeholder={`Search ${noun}… (Ctrl+f)`}
     autocomplete="off"
     aria-label={`Search ${noun}`}
-    class="quick-search-input w-full rounded-xl border border-border bg-background/80 px-5 py-4 text-lg backdrop-blur focus:outline-none focus:ring-2 focus:ring-primary"
+    class:list={[
+      "quick-search-input w-full rounded-xl border border-border bg-background/80 backdrop-blur focus:outline-none focus:ring-2 focus:ring-primary",
+      compact ? "px-4 py-2.5 text-base" : "px-5 py-4 text-lg",
+    ]}
   />
 
   <!-- results float over the page, so typing never moves anything around -->
@@ -56,7 +61,7 @@ const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCa
 </div>
 
 <script>
-  const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const isMac = navigator.platform.toUpperCase().includes("MAC");
 
   for (const root of document.querySelectorAll<HTMLElement>(".quick-search")) {

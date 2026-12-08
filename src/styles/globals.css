@@ -108,4 +108,19 @@
     letter-spacing: -0.01em;
     line-height: 0.95;
   }
+
+  /* a big number with a caption, on glass over the burst background */
+  .stat-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    padding: 1.25rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    background: rgb(17 34 54 / 0.7);
+    backdrop-filter: blur(4px);
+    text-align: center;
+  }
 }

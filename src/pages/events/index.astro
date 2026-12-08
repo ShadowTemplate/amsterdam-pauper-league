@@ -1,5 +1,6 @@
 ---
 import { CURRENT_SEASON_YEAR } from "@/lib/current-season";
 
-return Astro.redirect(`/events/${CURRENT_SEASON_YEAR}`, 301);
+// the events list lives in the season page now
+return Astro.redirect(`/seasons/${CURRENT_SEASON_YEAR}#events`, 301);
 ---

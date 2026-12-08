@@ -1,7 +1,10 @@
 ---
 import Layout from "@/layouts/Layout.astro";
-import { ARCHETYPES, getArchetypeDetail, getEvent } from "@/lib/data-layer";
+import BurstBackground from "@/components/BurstBackground.astro";
+import ManaIcons from "@/components/ManaIcons.astro";
+import { ARCHETYPES, getArchetypeDetail, getPlayerDetail } from "@/lib/data-layer";
 import { getDecksByArchetype } from "@/lib/decks";
+import { getDeckColors } from "@/lib/mana";
 import { formatDate } from "@/lib/utils";
 
 export function getStaticPaths() {
@@ -16,24 +19,70 @@ if (!archetype) {
 }
 
 const detail = getArchetypeDetail(slug);
-const decks = getDecksByArchetype(slug);
 const title = `${archetype.name} – Amsterdam Pauper League`;
 const pauperformanceSlug = slug
   .replace(/^mono-([a-z])-/, "mono$1-")
   .replace(/-/g, "_");
 const pauperformanceUrl = `https://pauperformance.com/archetypes/${pauperformanceSlug}`;
+
+// mana symbols for the title: the colours most of the archetype's decklists
+// share (decklists of one archetype can differ slightly)
+const decks = getDecksByArchetype(slug);
+const colourCounts = new Map<string, { count: number; deck: (typeof decks)[number] }>();
+for (const deck of decks) {
+  const key = getDeckColors(deck).join("");
+  const entry = colourCounts.get(key);
+  if (entry) entry.count++;
+  else colourCounts.set(key, { count: 1, deck });
+}
+const typicalDeck = [...colourCounts.values()].sort((a, b) => b.count - a.count)[0]?.deck;
+
+// the pilot's match record at that event (wins-losses-draws, byes as wins)
+function record(pilotSlug: string, eventSlug: string) {
+  const result = getPlayerDetail(pilotSlug)?.results.find((r) => r.eventSlug === eventSlug);
+  if (!result) return null;
+  const count = (...kinds: string[]) => result.rounds.filter((r) => kinds.includes(r.result)).length;
+  return `${count("Win", "Bye")}-${count("Loss")}-${count("Draw")}`;
+}
+
+const ordinal = (n: number) => {
+  const tens = n % 100;
+  const suffix = tens >= 11 && tens <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th";
+  return `${n}${suffix}`;
+};
+
+// one row per time the archetype was played: newest event first, then by
+// final position within the event
+const rows = (detail?.byEvent ?? [])
+  .flatMap((group) =>
+    group.appearances.map((a) => ({
+      pilot: a.pilot,
+      pilotSlug: a.pilotSlug,
+      eventSlug: group.eventSlug,
+      eventName: group.eventName,
+      position: a.position,
+      record: record(a.pilotSlug, group.eventSlug),
+    })),
+  )
+  .sort((a, b) => b.eventSlug.localeCompare(a.eventSlug) || a.position - b.position);
 ---
 
 <Layout title={title}>
-  <div class="container mx-auto max-w-screen-lg px-4 py-8">
+  <!-- fixed background: the page content scrolls over it -->
+  <BurstBackground />
+  <main class="mx-auto w-full max-w-screen-lg px-4 py-12">
     <!-- Breadcrumb -->
-    <nav class="text-sm text-muted-foreground mb-4">
+    <nav class="text-sm text-muted-foreground mb-3">
       <a href="/archetypes" class="hover:underline underline-offset-4">Archetypes</a>
       <span class="mx-2">›</span>{archetype.name}
     </nav>
 
-    <h1 class="text-3xl font-bold mb-2">{archetype.name}</h1>
-    <p class="text-muted-foreground mb-4">
+    <h1 class="heading-display text-5xl sm:text-6xl mb-3">
+      {archetype.name}
+      <!-- lifted so the symbols centre on the capital letters, not the line -->
+      {typicalDeck && <span class="relative -top-[0.095em]"><ManaIcons deck={typicalDeck} size="h-[0.78em] w-[0.78em]" /></span>}
+    </h1>
+    <p class="text-muted-foreground mb-2">
       {archetype.percentage} of all decks ({archetype.count} total)
     </p>
     <p class="text-sm text-muted-foreground mb-8">
@@ -47,68 +96,49 @@ const pauperformanceUrl = `https://pauperformance.com/archetypes/${pauperformanc
       </a>
     </p>
 
-    {detail ? (
-      detail.byEvent.map((group) => {
-        const event = getEvent(group.eventSlug);
-        return (
-        <section class="mb-8">
-          <h2 class="text-xl font-semibold mb-1">
-            <a
-              href={`/events/${group.eventSlug}`}
-              class="hover:underline underline-offset-4 text-foreground"
-            >
-              {group.eventName}
-            </a>
-          </h2>
-          <p class="text-sm text-muted-foreground mb-4">
-            {formatDate(group.eventSlug)}{event?.venue && ` @ ${event.venue}`}
-          </p>
-          <div class="w-full overflow-x-auto">
-            <table class="w-full text-sm border-collapse">
-              <thead>
-                <tr>
-                  <th class="text-left font-medium text-muted-foreground border-b border-border py-3 px-4 w-12">#</th>
-                  <th class="text-left font-medium text-muted-foreground border-b border-border py-3 px-4 flex-1 min-w-48">Pilot</th>
-                  <th class="text-left font-medium text-muted-foreground border-b border-border py-3 px-4 w-40">Deck</th>
-                </tr>
-              </thead>
-              <tbody>
-                {group.appearances.map((a) => {
-                  const deck = decks.find(d => d.eventSlug === group.eventSlug && d.pilotName === a.pilot);
-                  return (
-                    <tr class="hover:bg-muted/50">
-                      <td class="py-3 px-4 border-b border-border font-mono w-12">{a.position}</td>
-                      <td class="py-3 px-4 border-b border-border flex-1 min-w-48">
-                        <a
-                          href={`/players/${a.pilotSlug}`}
-                          class="hover:underline underline-offset-4 text-foreground"
-                        >
-                          {a.pilot}
-                        </a>
-                      </td>
-                      <td class="py-3 px-4 border-b border-border w-40">
-                        {deck ? (
-                          <a
-                            href={`/decks/${deck.id}`}
-                            class="hover:underline underline-offset-4 text-primary"
-                          >
-                            View Deck
-                          </a>
-                        ) : (
-                          <span class="text-muted-foreground">-</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </section>
-        );
-      })
+    {rows.length > 0 ? (
+      <!-- every time the archetype was played, on a glass panel -->
+      <div class="overflow-x-auto rounded-xl border border-border bg-background/70 p-2 sm:p-4 backdrop-blur-sm">
+        <table class="w-full text-sm border-collapse">
+          <thead>
+            <tr>
+              <th class="text-left font-medium text-muted-foreground border-b border-border py-3 px-2 sm:px-4">Pilot</th>
+              <th class="text-left font-medium text-muted-foreground border-b border-border py-3 px-2 sm:px-4">Event</th>
+              <th class="text-left font-medium text-muted-foreground border-b border-border py-3 px-2 sm:px-4 sm:w-28">Result</th>
+              <th class="text-left font-medium text-muted-foreground border-b border-border py-3 px-2 sm:px-4 sm:w-32"><span class="sm:hidden">Pos.</span><span class="hidden sm:inline">Final position</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, i) => (
+              <tr class:list={["hover:bg-muted/50 transition-colors", { "event-start": i > 0 && rows[i - 1].eventSlug !== row.eventSlug }]}>
+                <td class="py-3 px-2 sm:px-4 border-b border-border">
+                  <a href={`/players/${row.pilotSlug}`} class="hover:underline underline-offset-4 text-foreground">
+                    {row.pilot}
+                  </a>
+                </td>
+                <td class="py-3 px-2 sm:px-4 border-b border-border">
+                  <a href={`/events/${row.eventSlug}`} class="hover:underline underline-offset-4 text-foreground">
+                    {row.eventName}
+                  </a>
+                  <span class="block text-xs text-muted-foreground">{formatDate(row.eventSlug)}</span>
+                </td>
+                <td class="py-3 px-2 sm:px-4 border-b border-border font-mono">{row.record ?? "–"}</td>
+                <td class="py-3 px-2 sm:px-4 border-b border-border font-mono">{ordinal(row.position)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     ) : (
       <p class="text-muted-foreground">Detailed appearance data coming soon.</p>
     )}
-  </div>
+  </main>
 </Layout>
+
+<style>
+  /* a thin brand-yellow line where a new event starts; 2px so it wins over
+     the row's 1px divider in the collapsed table borders */
+  .event-start > td {
+    border-top: 2px solid #d7cf08;
+  }
+</style>

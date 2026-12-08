@@ -24,7 +24,11 @@ const COLOURS = ["orange", "yellow", "purple"];
 >
   {
     links.map((link, i) => (
-      <a href={link.href} class:list={["split-button", `split-button--${COLOURS[i % COLOURS.length]}`]}>
+      <a
+        href={link.href}
+        class:list={["split-button", `split-button--${COLOURS[i % COLOURS.length]}`]}
+        style={`--chars: ${link.label.length}`}
+      >
         <span class="heading-display">{link.label}</span>
       </a>
     ))
@@ -34,16 +38,21 @@ const COLOURS = ["orange", "yellow", "purple"];
 <style>
   .split-buttons {
     min-height: 60vh;
+    container-type: inline-size;
+    --pad: 2.5rem;
+    --size: clamp(3rem, 9vw, 8rem);
   }
 
-  /* labels sit at the right edge, clear of the figure on the left */
+  /* Labels sit at the right edge, clear of the figure on the left. Long
+     labels shrink to fit the button: at most the button's width (less
+     padding) shared among their letters (about 0.68em wide each). */
   .split-button {
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    padding-inline: 2.5rem;
+    padding-inline: var(--pad);
     color: #012031;
-    font-size: clamp(3rem, 9vw, 8rem);
+    font-size: min(var(--size), calc((100cqi - 2 * var(--pad)) / (var(--chars) * 0.68)));
     /* see-through, so the background pattern still shows */
     background: rgb(var(--link-rgb) / 0.55);
     transition: background-color 150ms ease;
@@ -71,11 +80,15 @@ const COLOURS = ["orange", "yellow", "purple"];
   @media (min-width: 768px) {
     .split-buttons {
       min-height: 0;
+      --size: clamp(3rem, 7vw, 8rem);
     }
+  }
 
-    .split-button {
-      padding-inline: 4.5rem;
-      font-size: clamp(3rem, 7vw, 8rem);
+  /* on wide windows the labels sit a bit further in from the edge; on
+     narrower ones that would push them into the figure */
+  @media (min-width: 1280px) {
+    .split-buttons {
+      --pad: 4.5rem;
     }
   }
 </style>

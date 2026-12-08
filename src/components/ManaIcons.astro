@@ -4,16 +4,18 @@ import { getDeckColors } from "@/lib/mana";
 
 interface Props {
   deck: Pick<Deck, "mainDeck">;
+  /** classes for each symbol's size; next to a big title, bigger symbols */
+  size?: string;
 }
 
-const { deck } = Astro.props;
+const { deck, size = "w-4 h-4" } = Astro.props;
 const colors = getDeckColors(deck);
 ---
 
 {colors.length > 0 && (
   <span class="inline-flex items-center gap-0.5 align-middle ml-1.5">
     {colors.map((c) => (
-      <img src={`/mana/${c}.png`} alt={c} title={c} class="w-4 h-4" />
+      <img src={`/mana/${c}.png`} alt={c} title={c} class={size} />
     ))}
   </span>
 )}
