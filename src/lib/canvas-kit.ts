@@ -43,8 +43,11 @@ export function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-export async function loadLogo(url: string, color: string): Promise<HTMLImageElement> {
-  const svg = (await (await fetch(url)).text()).replaceAll("currentColor", color);
+/** `manColor` recolours the falling man alone (the vertical logo marks it with `var(--man, currentColor)`); the rest uses `color`. */
+export async function loadLogo(url: string, color: string, manColor?: string): Promise<HTMLImageElement> {
+  const svg = (await (await fetch(url)).text())
+    .replaceAll("var(--man, currentColor)", manColor ?? color)
+    .replaceAll("currentColor", color);
   return loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`);
 }
 

@@ -25,15 +25,17 @@ const event = detail ?? basicEvent;
 const title = `${event.name} – Amsterdam Pauper League`;
 
 // Archetypes with no key card (Brew) get a random card from their own lists: the non-land cards of
-// this event's decks of that archetype, or of all of them if the event has none on file.
+// this event's decks of that archetype, or of all of them if the event has none on file. "Unknown"
+// has no lists at all, so it draws from any deck of the event.
 function cardPool(archetype: string): string[] {
-  const decks = getAllDecks().filter((d) => d.archetype === archetype);
-  const here = decks.filter((d) => d.eventSlug === slug);
-  const names = (here.length ? here : decks).flatMap((d) => [...d.mainDeck, ...d.sideboard].map((c) => c.name));
-  const images = [...new Set(names)]
+  const decks = getAllDecks();
+  const same = decks.filter((d) => d.archetype === archetype);
+  const here = (list: typeof decks) => list.filter((d) => d.eventSlug === slug);
+  const source = here(same).length ? here(same) : same.length ? same : here(decks);
+  const names = source.flatMap((d) => [...d.mainDeck, ...d.sideboard].map((c) => c.name));
+  return [...new Set(names)]
     .filter((n) => CARD_TYPES[n] !== "Land" && CARD_IMAGES[n])
     .map((n) => CARD_IMAGES[n].front);
-  return images;
 }
 
 // Data for the shareable metagame infographic (rendered client-side, see lib/event-image.ts).
