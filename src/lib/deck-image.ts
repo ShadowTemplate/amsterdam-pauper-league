@@ -2,6 +2,8 @@
 // Colors, fonts and logo usage follow the APL Brand Book (2026). Deliberately has no
 // price information - the pilot, their result and the list are the focus.
 
+import { COLOR, DISPLAY, WIDTH, HEIGHT, loadFonts, loadImage, loadLogo, roundRect, setFont, fitSize, toInstagramPng, eventTitleWithoutYear } from "./canvas-kit";
+
 export interface DeckImageCard {
   name: string;
   quantity: number;
@@ -23,22 +25,6 @@ export interface DeckImageData {
   sideboard: DeckImageCard[];
 }
 
-const COLOR = {
-  purple: "#A37AC9",
-  orange: "#FF4E00",
-  dark: "#012031",
-  light: "#F5F3F4",
-  accent: "#D7CF08",
-} as const;
-
-const DISPLAY = '"APL Display", "Baloo 2", system-ui, sans-serif';
-const MONO = '"Geist Mono", ui-monospace, monospace';
-
-const WIDTH = 2400;
-/** Instagram feed: 4:5 portrait (1080 x 1350); drawn at 2x the width of 1080 x 2 = 2160 and scaled from this design width. */
-const HEIGHT = 3000;
-const OUTPUT_WIDTH = 2160;
-const OUTPUT_HEIGHT = 2700;
 const MARGIN = 64;
 const PANEL_PAD = 44;
 const LABEL_INDENT = 14;
@@ -48,55 +34,6 @@ const CARD_RATIO = 936 / 672;
 /** A column ("pile") shows at most this many cards, like MTGGoldfish piles. */
 const PILE_SIZE = 4;
 
-let fontsReady: Promise<void> | undefined;
-
-function loadFonts(baseUrl: string): Promise<void> {
-  fontsReady ??= (async () => {
-    const faces = [
-      new FontFace("APL Display", `url(${baseUrl}fonts/baloo-2-800.woff2)`, { weight: "800" }),
-      new FontFace("Geist Mono", `url(${baseUrl}fonts/GeistMono-Regular.ttf)`, { weight: "400" }),
-      new FontFace("Geist Mono", `url(${baseUrl}fonts/GeistMono-Bold.ttf)`, { weight: "700" }),
-    ];
-    await Promise.all(
-      faces.map(async face => {
-        document.fonts.add(await face.load());
-      })
-    );
-  })();
-  return fontsReady;
-}
-
-function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error(`Could not load ${src}`));
-    img.src = src;
-  });
-}
-
-async function loadLogo(url: string, color: string): Promise<HTMLImageElement> {
-  const svg = (await (await fetch(url)).text()).replaceAll("currentColor", color);
-  return loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`);
-}
-
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
-}
-
-function setFont(ctx: CanvasRenderingContext2D, weight: string, size: number, family: string) {
-  ctx.font = `${weight} ${size}px ${family}`;
-}
-
-/** Largest font size (<= max) at which `text` fits `maxWidth`. */
-function fitSize(ctx: CanvasRenderingContext2D, text: string, weight: string, family: string, maxWidth: number, max: number, min: number) {
-  let size = max;
-  setFont(ctx, weight, size, family);
-  const width = ctx.measureText(text).width;
-  if (width > maxWidth) size = Math.max(min, Math.floor((size * maxWidth) / width));
-  return size;
-}
 
 interface Stack {
   card: DeckImageCard;
@@ -274,7 +211,7 @@ function drawPile(ctx: CanvasRenderingContext2D, pile: Pile, x: number, y: numbe
 
 /** "TITLE  N": the title in orange, the card count right after it in yellow. Left-aligned at (x, baseline). */
 function drawLabel(ctx: CanvasRenderingContext2D, title: string, total: number, x: number, baseline: number) {
-  setFont(ctx, "700", 40, MONO);
+  setFont(ctx, "800", 40, DISPLAY);
   ctx.letterSpacing = "4px";
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
@@ -287,7 +224,7 @@ function drawLabel(ctx: CanvasRenderingContext2D, title: string, total: number, 
 }
 
 function labelWidth(ctx: CanvasRenderingContext2D, title: string, total: number) {
-  setFont(ctx, "700", 40, MONO);
+  setFont(ctx, "800", 40, DISPLAY);
   ctx.letterSpacing = "4px";
   const width = ctx.measureText(title.toUpperCase()).width + 28 + ctx.measureText(String(total)).width;
   ctx.letterSpacing = "0px";
@@ -366,7 +303,7 @@ function drawTypeBar(ctx: CanvasRenderingContext2D, counts: { type: string; coun
   const available = width - 2 * padX;
   const entryText = ({ type, count }: { type: string; count: number }) => `${type} ${count}`;
   const entriesWidth = (scale: number) => {
-    setFont(ctx, "700", 36 * scale, MONO);
+    setFont(ctx, "800", 36 * scale, DISPLAY);
     return counts.reduce((sum, entry) => sum + 44 * scale + 16 * scale + ctx.measureText(entryText(entry)).width, 0);
   };
   const minGap = 40;
@@ -378,7 +315,7 @@ function drawTypeBar(ctx: CanvasRenderingContext2D, counts: { type: string; coun
 
   let cursor = x + padX;
   ctx.fillStyle = COLOR.light;
-  setFont(ctx, "700", 36 * scale, MONO);
+  setFont(ctx, "800", 36 * scale, DISPLAY);
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   for (const entry of counts) {
@@ -402,7 +339,7 @@ function drawCard(ctx: CanvasRenderingContext2D, stack: Stack, x: number, y: num
     ctx.fillStyle = COLOR.light;
     ctx.fillRect(x, y, w, h);
     ctx.fillStyle = COLOR.dark;
-    setFont(ctx, "700", 24, MONO);
+    setFont(ctx, "800", 24, DISPLAY);
     ctx.textAlign = "center";
     ctx.fillText(stack.card.name, x + w / 2, y + 48, w - 24);
     ctx.textAlign = "left";
@@ -418,9 +355,8 @@ function drawCard(ctx: CanvasRenderingContext2D, stack: Stack, x: number, y: num
 export async function renderDeckImage(data: DeckImageData, baseUrl = "/"): Promise<Blob> {
   await loadFonts(baseUrl);
 
-  const [icon, logotype, mainImages, sideImages] = await Promise.all([
-    loadLogo(`${baseUrl}brand/apl-icon.svg`, COLOR.accent),
-    loadLogo(`${baseUrl}brand/apl-logotype.svg`, COLOR.accent),
+  const [logo, mainImages, sideImages] = await Promise.all([
+    loadLogo(`${baseUrl}brand/apl-logo-vertical.svg`, COLOR.accent),
     Promise.all(data.mainDeck.map(c => (c.src ? loadImage(c.src).catch(() => undefined) : undefined))),
     Promise.all(data.sideboard.map(c => (c.src ? loadImage(c.src).catch(() => undefined) : undefined))),
   ]);
@@ -439,17 +375,16 @@ export async function renderDeckImage(data: DeckImageData, baseUrl = "/"): Promi
   // ── Header geometry ───────────────────────────────────────────────────────
   // Compact on purpose: the cards get the space. Archetype is the headline, logos sit
   // beside it, and the pilot / result / event share a single row below.
-  // Logos stacked in the top-right corner: icon above logotype, same width, centred on each other.
-  const logoWidth = 340;
-  const logoGap = 44;
-  const iconHeight = (icon.naturalHeight / icon.naturalWidth) * logoWidth;
-  const logotypeHeight = (logotype.naturalHeight / logotype.naturalWidth) * logoWidth;
-  const logoBlockWidth = logoWidth;
+  // The vertical logo (icon above the wordmark, no box) in the top-right corner.
+  const logoWidth = 380;
+  const logoHeight = (logo.naturalHeight / logo.naturalWidth) * logoWidth;
+  // The falling-man icon is the top part of the logo; its centre sits at 24.25% of the height.
+  const iconCenter = logoHeight * 0.2425;
   scratch.letterSpacing = "0px";
 
   // Everything on the left that sits beside the logos is fitted to this width, so nothing can overlap them.
   const logoClearance = 70;
-  const leftWidth = WIDTH - 2 * MARGIN - logoBlockWidth - logoClearance;
+  const leftWidth = WIDTH - 2 * MARGIN - logoWidth - logoClearance;
   const archWidth = leftWidth;
   // The archetype always stays on one line: long names get a smaller font instead of wrapping.
   // Short names must not balloon: the size is capped at what "Golgari Food Pestilence" gets in the same space.
@@ -457,7 +392,7 @@ export async function renderDeckImage(data: DeckImageData, baseUrl = "/"): Promi
   const archSize = fitSize(scratch, data.archetype, "800", DISPLAY, archWidth, archMax, 60);
   const archLineHeight = archSize * 0.88;
   const archTop = MARGIN - archSize * 0.08;
-  const logoStackHeight = iconHeight + logoGap + logotypeHeight;
+  const logoStackHeight = logoHeight;
   const logoBottom = MARGIN + logoStackHeight;
   const archBottom = archTop + archLineHeight + archSize * 0.1;
 
@@ -466,16 +401,16 @@ export async function renderDeckImage(data: DeckImageData, baseUrl = "/"): Promi
   const resultPadX = 28;
   const chipGap = 24;
   const eventPadX = 36;
-  const eventGap = 24;
   const limit = rowY < logoBottom ? leftWidth : WIDTH - 2 * MARGIN;
 
-  // Event: two boxes side by side, the name and a small one with "date @ venue".
-  // The year is already in the date box, so it is dropped from the name ("… – 4° Leg – 2026" -> "… – 4° Leg").
-  const eventYear = data.eventDate?.match(/\b(?:19|20)\d{2}\b/)?.[0];
-  const eventText = eventYear
-    ? data.eventName.replace(new RegExp(`\\s*[–—-]?\\s*\\b${eventYear}\\b`, "g"), "").replace(/\s*[–—-]\s*$/, "").trim() || data.eventName
-    : data.eventName;
-  const metaText = [data.eventDate, data.venue ? `@ ${data.venue}` : ""].filter(Boolean).join("  ");
+  // Event: one yellow box with "name · date @ venue".
+  // The year is already in the date, so it is dropped from the name ("… – 4° Leg – 2026" -> "… – 4° Leg").
+  const eventText = [
+    eventTitleWithoutYear(data.eventName, data.eventDate),
+    [data.eventDate, data.venue ? `@ ${data.venue}` : ""].filter(Boolean).join(" "),
+  ]
+    .filter(Boolean)
+    .join("  ·  ");
 
   // The pilot row and the event row share ONE font size (and so one box height): the largest that
   // makes both rows fit beside the logos. All widths are linear in the size, so measure at 100 and solve.
@@ -488,8 +423,7 @@ export async function renderDeckImage(data: DeckImageData, baseUrl = "/"): Promi
   const RESULT_SCALE = 0.9; // result text size relative to the shared size
   const pilotFixed = 2 * pilotPadX + (data.result ? 2 * resultPadX + chipGap : 0);
   const pilotFit = ((limit - pilotFixed) * 100) / (refWidth(data.pilot) + refWidth(data.result ?? "") * RESULT_SCALE);
-  const eventFixed = (metaText ? 4 : 2) * eventPadX + (metaText ? eventGap : 0);
-  const eventFit = ((limit - eventFixed) * 100) / (refWidth(eventText) + refWidth(metaText));
+  const eventFit = ((limit - 2 * eventPadX) * 100) / refWidth(eventText);
   const textSize = Math.max(20, Math.floor(Math.min(60, pilotFit, eventFit)));
 
   setFont(scratch, "800", textSize, DISPLAY);
@@ -506,7 +440,6 @@ export async function renderDeckImage(data: DeckImageData, baseUrl = "/"): Promi
   const eventY = rowY + rowHeight + 26;
   setFont(scratch, "800", eventSize, DISPLAY);
   const eventBoxWidth = scratch.measureText(eventText).width + 2 * eventPadX;
-  const metaBoxWidth = metaText ? scratch.measureText(metaText).width + 2 * eventPadX : 0;
 
   // Push the text block down so its bottom lines up with the bottom of the logos
   // (the gap to the deck panel is then the same 40px under both).
@@ -539,10 +472,9 @@ export async function renderDeckImage(data: DeckImageData, baseUrl = "/"): Promi
   ctx.fillStyle = COLOR.purple;
   ctx.fillRect(0, 0, WIDTH, height);
 
-  // Logos: icon on top, logotype below, with a gap.
+  // Logo
   const logoX = WIDTH - MARGIN - logoWidth;
-  ctx.drawImage(icon, logoX, MARGIN, logoWidth, iconHeight);
-  ctx.drawImage(logotype, logoX, MARGIN + iconHeight + logoGap, logoWidth, logotypeHeight);
+  ctx.drawImage(logo, logoX, MARGIN, logoWidth, logoHeight);
 
   // Archetype headline
   ctx.textBaseline = "alphabetic";
@@ -550,7 +482,7 @@ export async function renderDeckImage(data: DeckImageData, baseUrl = "/"): Promi
   setFont(ctx, "800", archSize, DISPLAY);
   // Centre the capital letters vertically on the icon (the falling-man artwork) at the right.
   const archCap = ctx.measureText("H").actualBoundingBoxAscent;
-  ctx.fillText(data.archetype, MARGIN - archSize * 0.03, MARGIN + iconHeight / 2 + archCap / 2);
+  ctx.fillText(data.archetype, MARGIN - archSize * 0.03, MARGIN + iconCenter + archCap / 2);
 
   // Pilot / result / event block: bottom-aligned with the logos.
   ctx.save();
@@ -577,21 +509,12 @@ export async function renderDeckImage(data: DeckImageData, baseUrl = "/"): Promi
   ctx.fillStyle = COLOR.accent;
   roundRect(ctx, MARGIN, eventY, eventBoxWidth, eventBoxHeight, eventBoxHeight * 0.3);
   ctx.fill();
-  ctx.fillStyle = COLOR.dark;
+  ctx.fillStyle = COLOR.orange;
   setFont(ctx, "800", eventSize, DISPLAY);
   // Centre the capital letters (not the font's line box) vertically in the box.
   const capHeight = ctx.measureText("H").actualBoundingBoxAscent;
   ctx.textBaseline = "alphabetic";
   ctx.fillText(eventText, MARGIN + eventPadX, eventY + eventBoxHeight / 2 + capHeight / 2);
-  if (metaText) {
-    const metaX = MARGIN + eventBoxWidth + eventGap;
-    // Dark box with yellow text, mirroring the dark result chip next to the orange pilot chip.
-    ctx.fillStyle = COLOR.dark;
-    roundRect(ctx, metaX, eventY, metaBoxWidth, eventBoxHeight, eventBoxHeight * 0.3);
-    ctx.fill();
-    ctx.fillStyle = COLOR.accent;
-    ctx.fillText(metaText, metaX + eventPadX, eventY + eventBoxHeight / 2 + capHeight / 2);
-  }
   ctx.restore();
 
   // Deck panel: main deck piles on the left, sideboard column on the right.
@@ -612,22 +535,10 @@ export async function renderDeckImage(data: DeckImageData, baseUrl = "/"): Promi
   ctx.fillStyle = COLOR.dark;
   ctx.textBaseline = "alphabetic";
   ctx.textAlign = "center";
-  setFont(ctx, "700", 32, MONO);
+  setFont(ctx, "800", 32, DISPLAY);
   ctx.fillText("amsterdampauperleague.nl", WIDTH / 2, creditBaseline);
   ctx.textAlign = "left";
 
-  // Final 4:5 PNG for Instagram: scale the design to fit, centred on the brand purple.
-  const out = document.createElement("canvas");
-  out.width = OUTPUT_WIDTH;
-  out.height = OUTPUT_HEIGHT;
-  const outCtx = out.getContext("2d")!;
-  outCtx.fillStyle = COLOR.purple;
-  outCtx.fillRect(0, 0, OUTPUT_WIDTH, OUTPUT_HEIGHT);
-  const scale = Math.min(OUTPUT_WIDTH / WIDTH, OUTPUT_HEIGHT / height);
-  outCtx.imageSmoothingQuality = "high";
-  outCtx.drawImage(canvas, (OUTPUT_WIDTH - WIDTH * scale) / 2, (OUTPUT_HEIGHT - height * scale) / 2, WIDTH * scale, height * scale);
-
-  return new Promise((resolve, reject) => {
-    out.toBlob(blob => (blob ? resolve(blob) : reject(new Error("Could not encode the image"))), "image/png");
-  });
+  // Final 4:5 PNG for Instagram.
+  return toInstagramPng(canvas, height);
 }

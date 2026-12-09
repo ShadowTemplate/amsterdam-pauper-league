@@ -1,0 +1,604 @@
+{
+  "Affinity": {
+    "art": "/scryfall/art/f5881bbc-8600-464d-9dcd-5a7780918d1d.jpg",
+    "card": "Galvanic Blast",
+    "mana": [
+      "U",
+      "B",
+      "R"
+    ]
+  },
+  "Altar Tron": {
+    "art": "/scryfall/art/5ce31f0e-f5de-4b01-83a9-28ed441cb99b.jpg",
+    "card": "Ashnod's Altar",
+    "mana": []
+  },
+  "Azorius Gates": {
+    "art": "/scryfall/art/4a306025-d429-4006-b7ed-bdb287e83f57.jpg",
+    "card": "Basilisk Gate",
+    "mana": [
+      "W",
+      "U"
+    ]
+  },
+  "Azorius Glitters": {
+    "art": "/scryfall/art/5fc0b82a-f943-4330-b9e7-bb4527354bfd.jpg",
+    "card": "All That Glitters",
+    "mana": [
+      "W",
+      "U"
+    ]
+  },
+  "Bogles": {
+    "art": "/scryfall/art/19714d6c-2bfa-4ee0-aa2f-5ccc196bc5d8.jpg",
+    "card": "Slippery Bogle",
+    "mana": [
+      "W",
+      "G"
+    ]
+  },
+  "Boros Bully": {
+    "art": "/scryfall/art/90301f8c-f7af-4179-8faf-9901931bba8d.jpg",
+    "card": "Battle Screech",
+    "mana": [
+      "W",
+      "R"
+    ]
+  },
+  "Boros Glitters": {
+    "art": "/scryfall/art/5fc0b82a-f943-4330-b9e7-bb4527354bfd.jpg",
+    "card": "All That Glitters",
+    "mana": [
+      "W",
+      "R"
+    ]
+  },
+  "Boros Metalcraft": {
+    "art": "/scryfall/art/474c067f-eb24-4ae8-b4c0-f6f8e24cdb2a.jpg",
+    "card": "Melded Moxite",
+    "mana": [
+      "W",
+      "R"
+    ]
+  },
+  "Boros Tribe": {
+    "art": "/scryfall/art/1d23e47a-21d5-4d7e-8aa0-3b3064da5967.jpg",
+    "card": "Tireless Tribe",
+    "mana": [
+      "W",
+      "R"
+    ]
+  },
+  "Brew": {
+    "mana": [
+      "W",
+      "U",
+      "B",
+      "R",
+      "G"
+    ]
+  },
+  "Burn": {
+    "art": "/scryfall/art/d573ef03-4730-45aa-93dd-e45ac1dbaf4a.jpg",
+    "card": "Lightning Bolt",
+    "mana": [
+      "R"
+    ]
+  },
+  "Cat-Food Combo": {
+    "art": "/scryfall/art/32cf273e-b8f7-434b-9d5d-883dfd6f7423.jpg",
+    "card": "Cauldron Familiar",
+    "mana": []
+  },
+  "Cycling Storm": {
+    "art": "/scryfall/art/6cff3547-8c72-439a-91fe-ebe729dab748.jpg",
+    "card": "Songs of the Damned",
+    "mana": [
+      "B"
+    ]
+  },
+  "Dimir Affinity": {
+    "art": "/scryfall/art/b338e078-629c-4cac-bd1d-e1f0a132728d.jpg",
+    "card": "Refurbished Familiar",
+    "mana": [
+      "U",
+      "B"
+    ]
+  },
+  "Dimir Control": {
+    "art": "/scryfall/art/df0cc01f-356e-4645-96d6-e730e2d23482.jpg",
+    "card": "Baleful Strix",
+    "mana": [
+      "U",
+      "B"
+    ]
+  },
+  "Dimir Faeries": {
+    "art": "/scryfall/art/4e5ba4a9-a282-4d4b-b25a-179e05e458f4.jpg",
+    "card": "Spellstutter Sprite",
+    "mana": [
+      "U",
+      "B"
+    ]
+  },
+  "Dimir Terror": {
+    "art": "/scryfall/art/42f01cba-43d4-46ad-b7a5-d7631b0e1347.jpg",
+    "card": "Tolarian Terror",
+    "mana": [
+      "U",
+      "B"
+    ]
+  },
+  "Elves": {
+    "art": "/scryfall/art/965c33c3-0c68-4516-b8b0-5a0552ed44b6.jpg",
+    "card": "Priest of Titania",
+    "mana": [
+      "G"
+    ]
+  },
+  "Esper Affinity": {
+    "art": "/scryfall/art/284c4710-4183-4743-9c8b-515cc98cbbb8.jpg",
+    "card": "Glint Hawk",
+    "mana": [
+      "W",
+      "U",
+      "B"
+    ]
+  },
+  "Familiars": {
+    "art": "/scryfall/art/9621f341-bf85-4b77-bf19-2fb013b4c955.jpg",
+    "card": "Sunscape Familiar",
+    "mana": [
+      "W",
+      "U"
+    ]
+  },
+  "Fangren Tron": {
+    "art": "/scryfall/art/f5cf62a2-d03a-495d-924a-bf79524175fa.jpg",
+    "card": "Fangren Marauder",
+    "mana": [
+      "B",
+      "R",
+      "G"
+    ]
+  },
+  "Flicker Tron": {
+    "art": "/scryfall/art/f0a44373-0c50-4e14-a7c6-0de66796b81e.jpg",
+    "card": "Ghostly Flicker",
+    "mana": [
+      "U",
+      "R",
+      "G"
+    ]
+  },
+  "Goblins": {
+    "art": "/scryfall/art/8b9e0bdb-b615-447a-b80d-d7244c25c56e.jpg",
+    "card": "Mogg War Marshal",
+    "mana": [
+      "R"
+    ]
+  },
+  "Golgari Dredge": {
+    "art": "/scryfall/art/628903a0-6695-4643-80f3-9a6efc4d6a27.jpg",
+    "card": "Stinkweed Imp",
+    "mana": [
+      "B",
+      "G"
+    ]
+  },
+  "Golgari Food Pestilence": {
+    "art": "/scryfall/art/d42a6350-b16b-4e10-a273-e6cbb55dcb7a.jpg",
+    "card": "Pestilence",
+    "mana": [
+      "B",
+      "G"
+    ]
+  },
+  "Golgari Gardens": {
+    "art": "/scryfall/art/1cc6a5e6-0b73-4488-8954-4b168ce7106d.jpg",
+    "card": "Khalni Garden",
+    "mana": [
+      "B",
+      "G"
+    ]
+  },
+  "Golgari Gleezard": {
+    "art": "/scryfall/art/d9e1959c-b87b-4e17-a0d2-0489ea79220b.jpg",
+    "card": "Sadistic Glee",
+    "mana": [
+      "B",
+      "G"
+    ]
+  },
+  "Golgari TortEx": {
+    "art": "/scryfall/art/1754b92b-d6f9-4503-af01-dee03f72a048.jpg",
+    "card": "Tortured Existence",
+    "mana": [
+      "B",
+      "G"
+    ]
+  },
+  "Grixis Control": {
+    "art": "/scryfall/art/ee7614dc-6351-4d87-b977-672e9572d4e9.jpg",
+    "card": "Cut Down",
+    "mana": [
+      "U",
+      "B",
+      "R"
+    ]
+  },
+  "Gruul Ponza": {
+    "art": "/scryfall/art/6841dbf6-5023-4612-bbd7-182fd35b05c8.jpg",
+    "card": "Mwonvuli Acid-Moss",
+    "mana": [
+      "R",
+      "G"
+    ]
+  },
+  "Gruul Ramp": {
+    "art": "/scryfall/art/f54dbeb1-51f8-40e2-912a-ec25457de5a2.jpg",
+    "card": "Writhing Chrysalis",
+    "mana": [
+      "R",
+      "G"
+    ]
+  },
+  "Infect": {
+    "art": "/scryfall/art/8b94f4c6-b518-43b3-be52-e889d1f3ea38.jpg",
+    "card": "Glistener Elf",
+    "mana": [
+      "G"
+    ]
+  },
+  "Inside Out": {
+    "art": "/scryfall/art/a51180ee-8677-4d5a-9685-3861c67a1d1f.jpg",
+    "card": "Inside Out",
+    "mana": [
+      "W",
+      "U"
+    ]
+  },
+  "Izzet Terror": {
+    "art": "/scryfall/art/42f01cba-43d4-46ad-b7a5-d7631b0e1347.jpg",
+    "card": "Tolarian Terror",
+    "mana": [
+      "U",
+      "R"
+    ]
+  },
+  "Jeskai Affinity": {
+    "art": "/scryfall/art/f5881bbc-8600-464d-9dcd-5a7780918d1d.jpg",
+    "card": "Galvanic Blast",
+    "mana": [
+      "W",
+      "U",
+      "R"
+    ]
+  },
+  "Jeskai Ephemerate": {
+    "art": "/scryfall/art/2da5f3f8-5eef-498f-ba2c-2f3fbc3745aa.jpg",
+    "card": "Ephemerate",
+    "mana": [
+      "W",
+      "U",
+      "R"
+    ]
+  },
+  "Jeskai Glitters": {
+    "art": "/scryfall/art/5fc0b82a-f943-4330-b9e7-bb4527354bfd.jpg",
+    "card": "All That Glitters",
+    "mana": [
+      "W",
+      "U",
+      "R"
+    ]
+  },
+  "Jund Cascade": {
+    "art": "/scryfall/art/7536d618-0c98-45bb-913b-b8117b4acf87.jpg",
+    "card": "Annoyed Altisaur",
+    "mana": [
+      "B",
+      "R",
+      "G"
+    ]
+  },
+  "Jund Gardens": {
+    "art": "/scryfall/art/1cc6a5e6-0b73-4488-8954-4b168ce7106d.jpg",
+    "card": "Khalni Garden",
+    "mana": [
+      "B",
+      "R",
+      "G"
+    ]
+  },
+  "Jund Gleezard": {
+    "art": "/scryfall/art/d9e1959c-b87b-4e17-a0d2-0489ea79220b.jpg",
+    "card": "Sadistic Glee",
+    "mana": [
+      "B",
+      "R",
+      "G"
+    ]
+  },
+  "Jund Wildfire": {
+    "art": "/scryfall/art/492d77e5-acc6-41b8-8930-f39d69234919.jpg",
+    "card": "Cleansing Wildfire",
+    "mana": [
+      "B",
+      "R",
+      "G"
+    ]
+  },
+  "Mardu Synth": {
+    "art": "/scryfall/art/c47931c9-685d-4b83-8299-bc347224b4e8.jpg",
+    "card": "Experimental Synthesizer",
+    "mana": [
+      "W",
+      "B",
+      "R"
+    ]
+  },
+  "Moggwarts": {
+    "art": "/scryfall/art/091eb13d-9318-4b12-9f94-6276b11981d1.jpg",
+    "card": "First Day of Class",
+    "mana": [
+      "B",
+      "R"
+    ]
+  },
+  "MonoB Control": {
+    "art": "/scryfall/art/980135d5-dfaa-4beb-b4b3-1e256bb46e61.jpg",
+    "card": "Chittering Rats",
+    "mana": [
+      "B"
+    ]
+  },
+  "MonoB Ponza": {
+    "art": "/scryfall/art/550880ba-26a0-463d-9da2-0160d224cda1.jpg",
+    "card": "Icequake",
+    "mana": [
+      "B"
+    ]
+  },
+  "MonoB Sacrifice": {
+    "art": "/scryfall/art/48bf0233-1d2e-40cb-9a69-8eeeeb2959ca.jpg",
+    "card": "Bloodthrone Vampire",
+    "mana": [
+      "B"
+    ]
+  },
+  "MonoR Blitz": {
+    "art": "/scryfall/art/8a1dd786-f4e3-4951-b87b-82442edec016.jpg",
+    "card": "Temur Battle Rage",
+    "mana": [
+      "R"
+    ]
+  },
+  "MonoR Dredge": {
+    "art": "/scryfall/art/c68a6226-6dd7-4e1a-9e8a-124eef2caa13.jpg",
+    "card": "Cathartic Reunion",
+    "mana": [
+      "R"
+    ]
+  },
+  "MonoR Kuldotha": {
+    "art": "/scryfall/art/7ee07266-a95d-4cd8-9863-1664922e9490.jpg",
+    "card": "Kuldotha Rebirth",
+    "mana": [
+      "R"
+    ]
+  },
+  "MonoR Madness": {
+    "art": "/scryfall/art/a4276d10-d163-4068-a6db-5bb0a1ac88e3.jpg",
+    "card": "Guttersnipe",
+    "mana": [
+      "R"
+    ]
+  },
+  "MonoR Rally": {
+    "art": "/scryfall/art/10986e5a-9fc6-41e2-8352-289328245171.jpg",
+    "card": "Clockwork Percussionist",
+    "mana": [
+      "R"
+    ]
+  },
+  "MonoR Tron": {
+    "art": "/scryfall/art/0bb07402-d526-4938-89a3-9174d5b5a4de.jpg",
+    "card": "Rolling Thunder",
+    "mana": [
+      "R"
+    ]
+  },
+  "MonoU Faeries": {
+    "art": "/scryfall/art/4e5ba4a9-a282-4d4b-b25a-179e05e458f4.jpg",
+    "card": "Spellstutter Sprite",
+    "mana": [
+      "U"
+    ]
+  },
+  "MonoU High Tide": {
+    "art": "/scryfall/art/4686bbb9-517f-4cce-aa7a-5db41e22c02b.jpg",
+    "card": "High Tide",
+    "mana": [
+      "U"
+    ]
+  },
+  "MonoU Terror": {
+    "art": "/scryfall/art/42f01cba-43d4-46ad-b7a5-d7631b0e1347.jpg",
+    "card": "Tolarian Terror",
+    "mana": [
+      "U"
+    ]
+  },
+  "MonoW Heroic": {
+    "art": "/scryfall/art/38a6f533-6acb-4c24-ae9d-fe4977230156.jpg",
+    "card": "Lagonna-Band Trailblazer",
+    "mana": [
+      "W"
+    ]
+  },
+  "Monster Tron": {
+    "art": "/scryfall/art/7ed00113-a0d7-4825-b066-f911a1ffb900.jpg",
+    "card": "Bramble Wurm",
+    "mana": [
+      "G"
+    ]
+  },
+  "Naya Gates": {
+    "art": "/scryfall/art/4a306025-d429-4006-b7ed-bdb287e83f57.jpg",
+    "card": "Basilisk Gate",
+    "mana": [
+      "W",
+      "R",
+      "G"
+    ]
+  },
+  "Naya Turbo Emblem": {
+    "art": "/scryfall/art/ab8324aa-f356-42bc-9664-46803bc8a93b.jpg",
+    "card": "Goliath Paladin",
+    "mana": [
+      "W",
+      "R",
+      "G"
+    ]
+  },
+  "One Land Spy": {
+    "art": "/scryfall/art/df8a3f05-864d-401d-a2f1-5f58358fe089.jpg",
+    "card": "Balustrade Spy",
+    "mana": [
+      "B"
+    ]
+  },
+  "Orzhov Blade": {
+    "art": "/scryfall/art/dbaa9a2d-e9fd-4746-a26c-f99ae731f024.jpg",
+    "card": "Tithing Blade",
+    "mana": [
+      "W",
+      "B"
+    ]
+  },
+  "Petitioners Mill": {
+    "art": "/scryfall/art/e93f0c57-eb80-4dde-bdb0-326970491621.jpg",
+    "card": "Persistent Petitioners",
+    "mana": [
+      "U",
+      "G"
+    ]
+  },
+  "Pinger Tron": {
+    "art": "/scryfall/art/6bc39af4-be19-4889-b930-df7ebf7b9481.jpg",
+    "card": "Mysidian Elder",
+    "mana": [
+      "U",
+      "R"
+    ]
+  },
+  "Poison Storm": {
+    "art": "/scryfall/art/0a10f284-b043-4307-bdc7-6dad47cc9221.jpg",
+    "card": "Infectious Inquiry",
+    "mana": [
+      "U"
+    ]
+  },
+  "Rakdos Burn": {
+    "art": "/scryfall/art/974bf8cc-4259-48cc-8e7f-1580bb010d3f.jpg",
+    "card": "Vampire's Kiss",
+    "mana": [
+      "B",
+      "R"
+    ]
+  },
+  "Rakdos Madness": {
+    "art": "/scryfall/art/836ae711-e62f-49ec-850e-d25f6fd2a4d4.jpg",
+    "card": "Kitchen Imp",
+    "mana": [
+      "B",
+      "R"
+    ]
+  },
+  "Ruby Storm": {
+    "art": "/scryfall/art/45ec2af6-8397-429f-900f-846a5056f8e0.jpg",
+    "card": "Seize the Storm",
+    "mana": [
+      "R"
+    ]
+  },
+  "Selesnya Gates": {
+    "art": "/scryfall/art/4a306025-d429-4006-b7ed-bdb287e83f57.jpg",
+    "card": "Basilisk Gate",
+    "mana": [
+      "W",
+      "G"
+    ]
+  },
+  "Slivers": {
+    "art": "/scryfall/art/602a1e1f-4195-48c0-8290-562e7e0db6d8.jpg",
+    "card": "Muscle Sliver",
+    "mana": [
+      "W",
+      "G"
+    ]
+  },
+  "Spy Elves": {
+    "art": "/scryfall/art/df8a3f05-864d-401d-a2f1-5f58358fe089.jpg",
+    "card": "Balustrade Spy",
+    "mana": [
+      "B",
+      "G"
+    ]
+  },
+  "Spy Walls": {
+    "art": "/scryfall/art/df8a3f05-864d-401d-a2f1-5f58358fe089.jpg",
+    "card": "Balustrade Spy",
+    "mana": [
+      "B",
+      "G"
+    ]
+  },
+  "Stompy": {
+    "art": "/scryfall/art/f9f21681-fd36-4106-8395-3153599a08a6.jpg",
+    "card": "Nettle Sentinel",
+    "mana": [
+      "G"
+    ]
+  },
+  "Temur Ponza": {
+    "art": "/scryfall/art/6841dbf6-5023-4612-bbd7-182fd35b05c8.jpg",
+    "card": "Mwonvuli Acid-Moss",
+    "mana": [
+      "U",
+      "R",
+      "G"
+    ]
+  },
+  "Trinket Control": {
+    "art": "/scryfall/art/4c5a41ab-1840-4abb-a8bb-f0b1e7d1b450.jpg",
+    "card": "Trinket Mage",
+    "mana": [
+      "U",
+      "B"
+    ]
+  },
+  "Turbofog": {
+    "art": "/scryfall/art/40ebe935-ccf9-435e-8fe8-53bcbf3526e7.jpg",
+    "card": "Moment's Peace",
+    "mana": [
+      "U",
+      "G"
+    ]
+  },
+  "Walls": {
+    "art": "/scryfall/art/f2e3d197-e978-4ec6-ab69-3c5fd8ac3fc1.jpg",
+    "card": "Overgrown Battlement",
+    "mana": [
+      "G"
+    ]
+  },
+  "White Weenie": {
+    "art": "/scryfall/art/e7e6105c-8633-46f7-a7ca-2a5c36c6d548.jpg",
+    "card": "Guardians' Pledge",
+    "mana": [
+      "W"
+    ]
+  }
+}

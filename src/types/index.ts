@@ -117,6 +117,14 @@ export interface Archetype {
   percentage: string;
 }
 
+/** Mana colors and key card of an archetype, as curated by the Pauperformance Academy. */
+export interface ArchetypeInfo {
+  mana: ManaColor[];
+  /** Representative card name; `art` (its art crop, same-origin) is only present with it. */
+  card?: string;
+  art?: string;
+}
+
 export interface ArchetypeAppearance {
   position: number;
   pilot: string;
