@@ -41,6 +41,7 @@ const OUTPUT_WIDTH = 2160;
 const OUTPUT_HEIGHT = 2700;
 const MARGIN = 64;
 const PANEL_PAD = 44;
+const LABEL_INDENT = 14;
 const COLUMNS = 7;
 const GAP = 24;
 const CARD_RATIO = 936 / 672;
@@ -95,24 +96,6 @@ function fitSize(ctx: CanvasRenderingContext2D, text: string, weight: string, fa
   const width = ctx.measureText(text).width;
   if (width > maxWidth) size = Math.max(min, Math.floor((size * maxWidth) / width));
   return size;
-}
-
-/** Splits a name over two lines as evenly as the words allow. */
-function splitInTwo(text: string): [string, string] | undefined {
-  const words = text.split(/\s+/);
-  if (words.length < 2) return undefined;
-  let best: [string, string] | undefined;
-  let bestDiff = Infinity;
-  for (let i = 1; i < words.length; i++) {
-    const a = words.slice(0, i).join(" ");
-    const b = words.slice(i).join(" ");
-    const diff = Math.abs(a.length - b.length);
-    if (diff < bestDiff) {
-      bestDiff = diff;
-      best = [a, b];
-    }
-  }
-  return best;
 }
 
 interface Stack {
@@ -289,7 +272,7 @@ function drawPile(ctx: CanvasRenderingContext2D, pile: Pile, x: number, y: numbe
   }
 }
 
-/** "TITLE  N": the title in orange, the card count right after it in purple. Left-aligned at (x, baseline). */
+/** "TITLE  N": the title in orange, the card count right after it in yellow. Left-aligned at (x, baseline). */
 function drawLabel(ctx: CanvasRenderingContext2D, title: string, total: number, x: number, baseline: number) {
   setFont(ctx, "700", 40, MONO);
   ctx.letterSpacing = "4px";
@@ -298,7 +281,7 @@ function drawLabel(ctx: CanvasRenderingContext2D, title: string, total: number, 
   ctx.fillStyle = COLOR.orange;
   const label = title.toUpperCase();
   ctx.fillText(label, x, baseline);
-  ctx.fillStyle = COLOR.purple;
+  ctx.fillStyle = COLOR.accent;
   ctx.fillText(String(total), x + ctx.measureText(label).width + 28, baseline);
   ctx.letterSpacing = "0px";
 }
@@ -320,7 +303,8 @@ function layoutMainDeck(ctx: CanvasRenderingContext2D, total: number, stacks: St
   const height = HEADING_HEIGHT + rowHeights.reduce((sum, h) => sum + h, 0) + Math.max(0, rows.length - 1) * rowGap;
 
   const paint = () => {
-    drawLabel(ctx, "Main deck", total, x, y + 40);
+    // Cards have a near-black frame that vanishes on the dark panel, so line the label up with the visible card edge.
+    drawLabel(ctx, "Main deck", total, x + LABEL_INDENT, y + 40);
     let rowY = y + HEADING_HEIGHT;
     rows.forEach((row, rowIndex) => {
       // A short last row is centred.
@@ -456,55 +440,78 @@ export async function renderDeckImage(data: DeckImageData, baseUrl = "/"): Promi
   // Compact on purpose: the cards get the space. Archetype is the headline, logos sit
   // beside it, and the pilot / result / event share a single row below.
   // Logos stacked in the top-right corner: icon above logotype, same width, centred on each other.
-  const logoWidth = 210;
-  const logoGap = 30;
+  const logoWidth = 340;
+  const logoGap = 44;
   const iconHeight = (icon.naturalHeight / icon.naturalWidth) * logoWidth;
   const logotypeHeight = (logotype.naturalHeight / logotype.naturalWidth) * logoWidth;
   const logoBlockWidth = logoWidth;
   scratch.letterSpacing = "0px";
 
-  const archWidth = WIDTH - 2 * MARGIN - logoBlockWidth - 70;
-  let archLines: string[] = [data.archetype];
-  let archSize = fitSize(scratch, data.archetype, "800", DISPLAY, archWidth, 330, 120);
-  const archSplit = splitInTwo(data.archetype);
-  if (archSplit && archSize < 220) {
-    const longest = archSplit.reduce((a, b) => (a.length >= b.length ? a : b));
-    const twoLineSize = fitSize(scratch, longest, "800", DISPLAY, archWidth, 250, 120);
-    if (twoLineSize > archSize) {
-      archLines = archSplit;
-      archSize = twoLineSize;
-    }
-  }
+  // Everything on the left that sits beside the logos is fitted to this width, so nothing can overlap them.
+  const logoClearance = 70;
+  const leftWidth = WIDTH - 2 * MARGIN - logoBlockWidth - logoClearance;
+  const archWidth = leftWidth;
+  // The archetype always stays on one line: long names get a smaller font instead of wrapping.
+  // Short names must not balloon: the size is capped at what "Golgari Food Pestilence" gets in the same space.
+  const archMax = fitSize(scratch, "Golgari Food Pestilence", "800", DISPLAY, archWidth, 330, 60);
+  const archSize = fitSize(scratch, data.archetype, "800", DISPLAY, archWidth, archMax, 60);
   const archLineHeight = archSize * 0.88;
   const archTop = MARGIN - archSize * 0.08;
-  const archBottom = archTop + archLines.length * archLineHeight + archSize * 0.1;
+  const logoStackHeight = iconHeight + logoGap + logotypeHeight;
+  const logoBottom = MARGIN + logoStackHeight;
+  const archBottom = archTop + archLineHeight + archSize * 0.1;
 
-  // Pilot: clearly smaller than the archetype, in its own block.
-  const pilotPadX = 38;
-  const pilotMax = Math.min(100, Math.floor(archSize * 0.42));
-  const pilotSize = fitSize(scratch, data.pilot, "800", DISPLAY, (WIDTH - 2 * MARGIN) * 0.55 - 2 * pilotPadX, pilotMax, 56);
-  setFont(scratch, "800", pilotSize, DISPLAY);
-  const pilotChipWidth = scratch.measureText(data.pilot).width + 2 * pilotPadX;
-  const rowHeight = Math.round(pilotSize * 1.25);
   const rowY = archBottom + 28;
+  const pilotPadX = 38;
+  const resultPadX = 28;
+  const chipGap = 24;
+  const eventPadX = 36;
+  const eventGap = 24;
+  const limit = rowY < logoBottom ? leftWidth : WIDTH - 2 * MARGIN;
 
-  const resultSize = Math.round(rowHeight * 0.52);
+  // Event: two boxes side by side, the name and a small one with "date @ venue".
+  // The year is already in the date box, so it is dropped from the name ("… – 4° Leg – 2026" -> "… – 4° Leg").
+  const eventYear = data.eventDate?.match(/\b(?:19|20)\d{2}\b/)?.[0];
+  const eventText = eventYear
+    ? data.eventName.replace(new RegExp(`\\s*[–—-]?\\s*\\b${eventYear}\\b`, "g"), "").replace(/\s*[–—-]\s*$/, "").trim() || data.eventName
+    : data.eventName;
+  const metaText = [data.eventDate, data.venue ? `@ ${data.venue}` : ""].filter(Boolean).join("  ");
+
+  // The pilot row and the event row share ONE font size (and so one box height): the largest that
+  // makes both rows fit beside the logos. All widths are linear in the size, so measure at 100 and solve.
+  const refWidth = (text: string, weight = "800") => {
+    if (!text) return 0;
+    setFont(scratch, weight, 100, DISPLAY);
+    return scratch.measureText(text).width;
+  };
+  const BOX_SCALE = 1.5; // box height relative to the shared text size
+  const RESULT_SCALE = 0.9; // result text size relative to the shared size
+  const pilotFixed = 2 * pilotPadX + (data.result ? 2 * resultPadX + chipGap : 0);
+  const pilotFit = ((limit - pilotFixed) * 100) / (refWidth(data.pilot) + refWidth(data.result ?? "") * RESULT_SCALE);
+  const eventFixed = (metaText ? 4 : 2) * eventPadX + (metaText ? eventGap : 0);
+  const eventFit = ((limit - eventFixed) * 100) / (refWidth(eventText) + refWidth(metaText));
+  const textSize = Math.max(20, Math.floor(Math.min(60, pilotFit, eventFit)));
+
+  setFont(scratch, "800", textSize, DISPLAY);
+  const pilotChipWidth = scratch.measureText(data.pilot).width + 2 * pilotPadX;
+  const rowHeight = Math.round(textSize * BOX_SCALE);
+  const resultSize = Math.round(textSize * RESULT_SCALE);
   let resultWidth = 0;
   if (data.result) {
     setFont(scratch, "800", resultSize, DISPLAY);
-    resultWidth = scratch.measureText(data.result).width + 56;
+    resultWidth = scratch.measureText(data.result).width + 2 * resultPadX;
   }
-  // Event: its own box under the pilot row ("Event name · date · venue").
-  // "Event  ·  date  @ venue": the @ replaces the separator before the location.
-  const eventText = [[data.eventName, data.eventDate].filter(Boolean).join("  ·  "), data.venue ? `@ ${data.venue}` : ""].filter(Boolean).join("  ");
-  const eventPadX = 36;
-  const eventBoxHeight = 88;
-  const eventY = rowY + rowHeight + 22;
-  const eventSize = fitSize(scratch, eventText, "800", DISPLAY, WIDTH - 2 * MARGIN - 2 * eventPadX, 52, 28);
+  const eventSize = textSize;
+  const eventBoxHeight = rowHeight;
+  const eventY = rowY + rowHeight + 26;
   setFont(scratch, "800", eventSize, DISPLAY);
-  const eventBoxWidth = Math.min(WIDTH - 2 * MARGIN, scratch.measureText(eventText).width + 2 * eventPadX);
+  const eventBoxWidth = scratch.measureText(eventText).width + 2 * eventPadX;
+  const metaBoxWidth = metaText ? scratch.measureText(metaText).width + 2 * eventPadX : 0;
 
-  const panelsY = eventY + eventBoxHeight + 48;
+  // Push the text block down so its bottom lines up with the bottom of the logos
+  // (the gap to the deck panel is then the same 40px under both).
+  const headerShift = Math.max(0, logoBottom - (eventY + eventBoxHeight));
+  const panelsY = eventY + eventBoxHeight + headerShift + 40;
   const footerHeight = FOOTER_BAR_HEIGHT + 32 + 110;
   // Fill the fixed 4:5 canvas: spare height becomes air between the rows of piles.
   // A deck that needs more than that is drawn taller, then scaled down at the end.
@@ -541,27 +548,31 @@ export async function renderDeckImage(data: DeckImageData, baseUrl = "/"): Promi
   ctx.textBaseline = "alphabetic";
   ctx.fillStyle = COLOR.dark;
   setFont(ctx, "800", archSize, DISPLAY);
-  archLines.forEach((line, i) => {
-    ctx.fillText(line, MARGIN - archSize * 0.03, archTop + archSize * 0.8 + i * archLineHeight);
-  });
+  // Centre the capital letters vertically on the icon (the falling-man artwork) at the right.
+  const archCap = ctx.measureText("H").actualBoundingBoxAscent;
+  ctx.fillText(data.archetype, MARGIN - archSize * 0.03, MARGIN + iconHeight / 2 + archCap / 2);
+
+  // Pilot / result / event block: bottom-aligned with the logos.
+  ctx.save();
+  ctx.translate(0, headerShift);
 
   // Pilot block
   ctx.fillStyle = COLOR.orange;
   roundRect(ctx, MARGIN, rowY, pilotChipWidth, rowHeight, rowHeight * 0.3);
   ctx.fill();
   ctx.fillStyle = COLOR.dark;
-  setFont(ctx, "800", pilotSize, DISPLAY);
-  ctx.fillText(data.pilot, MARGIN + pilotPadX, rowY + rowHeight * 0.76);
+  setFont(ctx, "800", textSize, DISPLAY);
+  ctx.fillText(data.pilot, MARGIN + pilotPadX, rowY + rowHeight / 2 + ctx.measureText("H").actualBoundingBoxAscent / 2);
 
   // Result block + event details
   if (data.result) {
-    const resultX = MARGIN + pilotChipWidth + 24;
+    const resultX = MARGIN + pilotChipWidth + chipGap;
     ctx.fillStyle = COLOR.dark;
     roundRect(ctx, resultX, rowY, resultWidth, rowHeight, rowHeight * 0.3);
     ctx.fill();
     ctx.fillStyle = COLOR.orange;
     setFont(ctx, "800", resultSize, DISPLAY);
-    ctx.fillText(data.result, resultX + 28, rowY + rowHeight * 0.68);
+    ctx.fillText(data.result, resultX + resultPadX, rowY + rowHeight / 2 + ctx.measureText("H").actualBoundingBoxAscent / 2);
   }
   ctx.fillStyle = COLOR.accent;
   roundRect(ctx, MARGIN, eventY, eventBoxWidth, eventBoxHeight, eventBoxHeight * 0.3);
@@ -572,6 +583,16 @@ export async function renderDeckImage(data: DeckImageData, baseUrl = "/"): Promi
   const capHeight = ctx.measureText("H").actualBoundingBoxAscent;
   ctx.textBaseline = "alphabetic";
   ctx.fillText(eventText, MARGIN + eventPadX, eventY + eventBoxHeight / 2 + capHeight / 2);
+  if (metaText) {
+    const metaX = MARGIN + eventBoxWidth + eventGap;
+    // Dark box with yellow text, mirroring the dark result chip next to the orange pilot chip.
+    ctx.fillStyle = COLOR.dark;
+    roundRect(ctx, metaX, eventY, metaBoxWidth, eventBoxHeight, eventBoxHeight * 0.3);
+    ctx.fill();
+    ctx.fillStyle = COLOR.accent;
+    ctx.fillText(metaText, metaX + eventPadX, eventY + eventBoxHeight / 2 + capHeight / 2);
+  }
+  ctx.restore();
 
   // Deck panel: main deck piles on the left, sideboard column on the right.
   const innerX = MARGIN + PANEL_PAD;
@@ -590,12 +611,9 @@ export async function renderDeckImage(data: DeckImageData, baseUrl = "/"): Promi
   const creditBaseline = barY + FOOTER_BAR_HEIGHT + 62;
   ctx.fillStyle = COLOR.dark;
   ctx.textBaseline = "alphabetic";
-  ctx.textAlign = "left";
+  ctx.textAlign = "center";
   setFont(ctx, "700", 32, MONO);
-  ctx.fillText("amsterdampauperleague.nl", MARGIN, creditBaseline);
-  ctx.textAlign = "right";
-  setFont(ctx, "400", 28, MONO);
-  ctx.fillText("Magic: The Gathering is © Wizards of the Coast", WIDTH - MARGIN, creditBaseline);
+  ctx.fillText("amsterdampauperleague.nl", WIDTH / 2, creditBaseline);
   ctx.textAlign = "left";
 
   // Final 4:5 PNG for Instagram: scale the design to fit, centred on the brand purple.
