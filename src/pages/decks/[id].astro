@@ -49,7 +49,7 @@ const standing = getEventDetail(deck.eventSlug)?.standings.find(
 );
 const fieldSize = event?.playerCount ?? getEventDetail(deck.eventSlug)?.standings.length;
 const resultText = standing
-  ? `#${standing.position}${fieldSize ? ` / ${fieldSize}` : ""}`
+  ? `# ${standing.position}${fieldSize ? ` / ${fieldSize}` : ""}`
   : undefined;
 
 // Everything the "Download image" button needs to draw the deck picture (no prices on purpose).
