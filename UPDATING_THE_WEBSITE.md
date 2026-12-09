@@ -79,9 +79,19 @@ This runs, in order:
     image, since the wording printed on the image can be outdated.
 15. **`generate_card_oracle.py`** - rebuilds `src/lib/data/card-oracle.ts`
     from `data/scryfall/oracle_manifest.json`.
-16. **`generate_seasons.py`** - rebuilds `src/lib/data/seasons/{year}.ts`
+16. **`fetch_archetype_info.py`** - reads the mana colors and the representative
+    ("key") card of every archetype the league has seen from the Pauperformance
+    Academy (`https://pauperformance.com/data/archetypes.json`), writing them to
+    `data/archetype_info.json` and downloading each card's art crop to
+    `public/scryfall/art/`. Used by the event's Metagame image. Archetypes the
+    Academy doesn't know (e.g. `Unknown`) or that have no representative card
+    are listed and just left without a picture. Art already on disk is not
+    downloaded again.
+17. **`generate_archetype_info.py`** - rebuilds `src/lib/data/archetype-info.ts`
+    from `data/archetype_info.json`.
+18. **`generate_seasons.py`** - rebuilds `src/lib/data/seasons/{year}.ts`
     (points, stats, byesUnlocked) from events + `seasons_info.json`.
-17. **`generate_data_layer.py`** - rebuilds `src/lib/data-layer.ts`, wiring up
+19. **`generate_data_layer.py`** - rebuilds `src/lib/data-layer.ts`, wiring up
     every event/season import automatically.
 
 Card preview images and mana symbols (`public/scryfall/`) and their manifests

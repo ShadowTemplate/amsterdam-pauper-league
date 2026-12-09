@@ -21,9 +21,11 @@ Pipeline (each step's output feeds later steps - order matters):
   13. generate_card_types.py     (needs data/scryfall/types_manifest.json from step 12)
   14. fetch_card_oracle.py       (needs src/lib/data/decks/ from step 6, hits the Scryfall API)
   15. generate_card_oracle.py    (needs data/scryfall/oracle_manifest.json from step 14)
-  16. generate_seasons.py        (needs events/ from step 3)
-  17. generate_data_layer.py     (needs events/ from step 3, seasons/ from step 16)
-  18. audit_player_identity.py   (read-only recap of the player identities the pipeline
+  16. fetch_archetype_info.py    (needs events/ from step 3, hits pauperformance.com + the Scryfall CDN)
+  17. generate_archetype_info.py (needs data/archetype_info.json from step 16)
+  18. generate_seasons.py        (needs events/ from step 3)
+  19. generate_data_layer.py     (needs events/ from step 3, seasons/ from step 18)
+  20. audit_player_identity.py   (read-only recap of the player identities the pipeline
                                    merged into one slug - never fails the pipeline)
 
 Note: step 2 seeds every deck as "Unknown" and tries the (unreliable) archetype
@@ -60,6 +62,8 @@ STEPS = [
     "generate_card_types.py",
     "fetch_card_oracle.py",
     "generate_card_oracle.py",
+    "fetch_archetype_info.py",
+    "generate_archetype_info.py",
     "generate_seasons.py",
     "generate_data_layer.py",
     "audit_player_identity.py",
