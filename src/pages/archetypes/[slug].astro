@@ -2,10 +2,11 @@
 import Layout from "@/layouts/Layout.astro";
 import BurstBackground from "@/components/BurstBackground.astro";
 import ManaIcons from "@/components/ManaIcons.astro";
-import { ARCHETYPES, getArchetypeDetail, getPlayerDetail } from "@/lib/data-layer";
+import { ARCHETYPES, getArchetypeDetail, getPlayerDetail, getSeasonMeta } from "@/lib/data-layer";
+import { CURRENT_SEASON_YEAR } from "@/lib/current-season";
 import { getDecksByArchetype } from "@/lib/decks";
 import { getDeckColors } from "@/lib/mana";
-import { formatDate } from "@/lib/utils";
+import { formatDate, ordinal } from "@/lib/utils";
 
 export function getStaticPaths() {
   return ARCHETYPES.map((a) => ({ params: { slug: a.slug } }));
@@ -45,11 +46,60 @@ function record(pilotSlug: string, eventSlug: string) {
   return `${count("Win", "Bye")}-${count("Loss")}-${count("Draw")}`;
 }
 
-const ordinal = (n: number) => {
-  const tens = n % 100;
-  const suffix = tens >= 11 && tens <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th";
-  return `${n}${suffix}`;
-};
+// ── this season ──────────────────────────────────────────────────────────
+const season = CURRENT_SEASON_YEAR;
+
+// where the archetype ranks among this season's archetypes by decks played;
+// archetypes with the same count share a place (two 3rds, then a 5th)
+const seasonMeta = getSeasonMeta(season);
+const seasonEntry = seasonMeta.find((m) => m.archetypeSlug === slug);
+const seasonRank = seasonEntry
+  ? 1 + seasonMeta.filter((m) => m.count > seasonEntry.count).length
+  : null;
+const sharedRank = seasonEntry
+  ? seasonMeta.filter((m) => m.count === seasonEntry.count).length > 1
+  : false;
+
+// the pilot who played it most this season: only when someone played it
+// more than once, and every pilot tied for the most gets the badge
+const seasonPlays = new Map<string, { pilot: string; count: number }>();
+for (const group of detail?.byEvent ?? []) {
+  if (!group.eventSlug.startsWith(`${season}-`)) continue;
+  for (const a of group.appearances) {
+    const entry = seasonPlays.get(a.pilotSlug);
+    if (entry) entry.count++;
+    else seasonPlays.set(a.pilotSlug, { pilot: a.pilot, count: 1 });
+  }
+}
+const mostPlays = Math.max(0, ...[...seasonPlays.values()].map((p) => p.count));
+const topPilots =
+  mostPlays >= 2
+    ? [...seasonPlays.entries()]
+        .filter(([, p]) => p.count === mostPlays)
+        .map(([pilotSlug, { pilot }]) => ({ pilot, pilotSlug }))
+        .sort((a, b) => a.pilot.localeCompare(b.pilot))
+    : [];
+const topPilotSlugs = new Set(topPilots.map((p) => p.pilotSlug));
+
+// win rate this season: every match played with the archetype at this
+// season's events; byes and mirror matches (always one win and one loss)
+// left out
+const overall = { wins: 0, losses: 0, draws: 0 };
+for (const group of detail?.byEvent ?? []) {
+  if (!group.eventSlug.startsWith(`${season}-`)) continue;
+  for (const a of group.appearances) {
+    const result = getPlayerDetail(a.pilotSlug)?.results.find((r) => r.eventSlug === group.eventSlug);
+    for (const round of result?.rounds ?? []) {
+      if (round.opponentDeckSlug === slug) continue;
+      if (round.result === "Win") overall.wins++;
+      else if (round.result === "Loss") overall.losses++;
+      else if (round.result === "Draw") overall.draws++;
+    }
+  }
+}
+const overallMatches = overall.wins + overall.losses + overall.draws;
+const winRate = overallMatches > 0 ? Math.round((overall.wins / overallMatches) * 100) : null;
+
 
 // one row per time the archetype was played: newest event first, then by
 // final position within the event
@@ -62,6 +112,10 @@ const rows = (detail?.byEvent ?? [])
       eventName: group.eventName,
       position: a.position,
       record: record(a.pilotSlug, group.eventSlug),
+      // the decklist the pilot registered at that event, if we have it
+      deckId: decks.find(
+        (d) => d.eventSlug === group.eventSlug && d.pilotName.toLowerCase() === a.pilot.toLowerCase(),
+      )?.id,
     })),
   )
   .sort((a, b) => b.eventSlug.localeCompare(a.eventSlug) || a.position - b.position);
@@ -85,6 +139,38 @@ const rows = (detail?.byEvent ?? [])
     <p class="text-muted-foreground mb-2">
       {archetype.percentage} of all decks ({archetype.count} total)
     </p>
+    {(seasonRank || topPilots.length > 0 || winRate !== null) && (
+      <!-- three figures at a glance, same size: the archetype's place in this
+           season's meta, the pilot who played it most, its win rate; the
+           details behind each figure are in its tooltip -->
+      <div class="arch-stats mb-6 mt-5">
+        {seasonRank && seasonEntry && (
+          <p class="arch-stat" title={`${seasonEntry.count} ${seasonEntry.count === 1 ? "deck" : "decks"} in ${season}${sharedRank ? ", shared place" : ""}`}>
+            <span class="arch-stat-value">{ordinal(seasonRank)}</span>
+            <span class="arch-stat-label">most played deck in {season}</span>
+          </p>
+        )}
+        {topPilots.length > 0 && (
+          <p class="arch-stat" title={`Played it ${mostPlays} times in ${season}`}>
+            <span class="arch-stat-value arch-stat-value--name">
+              {topPilots.map((p) => (
+                <a class="arch-stat-name" href={`/players/${p.pilotSlug}`}>{p.pilot}</a>
+              ))}
+            </span>
+            <span class="arch-stat-label">
+              <svg class="arch-stat-crown" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 8l4.5 3.5L12 4l4.5 7.5L21 8l-2 11H5z" /></svg>
+              top pilot {season} ({mostPlays} times)
+            </span>
+          </p>
+        )}
+        {winRate !== null && (
+          <p class="arch-stat" title={`${overall.wins}-${overall.losses}-${overall.draws} in ${overallMatches} matches in ${season}, byes and mirrors excluded`}>
+            <span class="arch-stat-value">{winRate}%</span>
+            <span class="arch-stat-label">overall win rate in {season}</span>
+          </p>
+        )}
+      </div>
+    )}
     <p class="text-sm text-muted-foreground mb-8">
       <a
         href={pauperformanceUrl}
@@ -106,6 +192,7 @@ const rows = (detail?.byEvent ?? [])
               <th class="text-left font-medium text-muted-foreground border-b border-border py-3 px-2 sm:px-4">Event</th>
               <th class="text-left font-medium text-muted-foreground border-b border-border py-3 px-2 sm:px-4 sm:w-28">Result</th>
               <th class="text-left font-medium text-muted-foreground border-b border-border py-3 px-2 sm:px-4 sm:w-32"><span class="sm:hidden">Pos.</span><span class="hidden sm:inline">Final position</span></th>
+              <th class="border-b border-border py-3 px-2 sm:px-4"><span class="sr-only">Decklist</span></th>
             </tr>
           </thead>
           <tbody>
@@ -115,6 +202,12 @@ const rows = (detail?.byEvent ?? [])
                   <a href={`/players/${row.pilotSlug}`} class="hover:underline underline-offset-4 text-foreground">
                     {row.pilot}
                   </a>
+                  {topPilotSlugs.has(row.pilotSlug) && row.eventSlug.startsWith(`${season}-`) && (
+                    <span class="row-crown" title={`Top pilot ${season}`}>
+                      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 8l4.5 3.5L12 4l4.5 7.5L21 8l-2 11H5z" /></svg>
+                      <span class="sr-only">Top pilot {season}</span>
+                    </span>
+                  )}
                 </td>
                 <td class="py-3 px-2 sm:px-4 border-b border-border">
                   <a href={`/events/${row.eventSlug}`} class="hover:underline underline-offset-4 text-foreground">
@@ -124,6 +217,19 @@ const rows = (detail?.byEvent ?? [])
                 </td>
                 <td class="py-3 px-2 sm:px-4 border-b border-border font-mono">{row.record ?? "–"}</td>
                 <td class="py-3 px-2 sm:px-4 border-b border-border font-mono">{ordinal(row.position)}</td>
+                <td class="py-3 px-2 sm:px-4 border-b border-border text-right">
+                  {row.deckId ? (
+                    <a
+                      href={`/decks/${row.deckId}`}
+                      class="deck-button"
+                      aria-label={`${row.pilot}'s deck at ${row.eventName}`}
+                    >
+                      Deck
+                    </a>
+                  ) : (
+                    <span class="text-muted-foreground" title="No decklist for this event">–</span>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -135,7 +241,131 @@ const rows = (detail?.byEvent ?? [])
   </main>
 </Layout>
 
+<script>
+  // Fit the top pilot's name to its badge: as wide as the badge, on one line,
+  // never taller than the figures in the other badges.
+  // tied pilots each get a line, sharing the figure's height between them
+  const boxes = [...document.querySelectorAll<HTMLElement>(".arch-stat-value--name")];
+  const fit = () => {
+    for (const box of boxes) {
+      const figure = box.closest(".arch-stats")?.querySelector<HTMLElement>(".arch-stat-value:not(.arch-stat-value--name)");
+      const lines = [...box.querySelectorAll<HTMLElement>(".arch-stat-name")];
+      const max = (figure ? parseFloat(getComputedStyle(figure).fontSize) : 44) / Math.max(1, lines.length * 0.8);
+      const width = box.clientWidth;
+      for (const line of lines) {
+        line.style.fontSize = "100px";
+        line.style.fontSize = `${Math.min(max, (100 * width) / line.scrollWidth)}px`;
+      }
+    }
+  };
+  if (boxes.length) {
+    document.fonts.ready.then(fit);
+    addEventListener("resize", fit);
+    fit();
+  }
+
+</script>
+
 <style>
+  /* three equal patches, the figure big and the label small under it */
+  .arch-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+    max-width: 42rem;
+  }
+  @media (max-width: 479px) {
+    .arch-stats {
+      gap: 0.5rem;
+    }
+  }
+  .arch-stat {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between; /* figures on top, labels on one line at the bottom */
+    gap: 0.35rem;
+    min-height: 6.25rem;
+    padding: 0.75rem 1rem;
+    border: 2px solid var(--apl-purple);
+    border-radius: 1rem;
+    background: rgb(1 32 49 / 0.7);
+    backdrop-filter: blur(4px);
+  }
+  .arch-stat-value {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: clamp(2rem, 6vw, 2.75rem);
+    line-height: 0.95;
+    color: var(--apl-purple);
+  }
+  /* the name is sized by the script below to fill the badge's width, on
+     one line; this is its size before the script runs */
+  .arch-stat-value--name {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1em;
+    font-size: 1.35rem;
+    text-transform: uppercase;
+  }
+  .arch-stat-name {
+    display: block;
+    width: max-content;
+    max-width: 100%;
+    white-space: nowrap;
+    line-height: 0.95;
+  }
+  .arch-stat-name:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .arch-stat-label {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.75rem;
+    line-height: 1.2;
+    color: var(--muted-foreground);
+  }
+  .arch-stat-crown {
+    width: 0.95rem;
+    height: 0.95rem;
+    flex-shrink: 0;
+    color: var(--apl-purple);
+  }
+
+  /* the same crown next to the top pilot's rows of this season */
+  .row-crown {
+    display: inline-block;
+    margin-left: 0.4rem;
+    color: var(--apl-purple);
+    vertical-align: -0.1em;
+  }
+  .row-crown svg {
+    width: 1em;
+    height: 1em;
+  }
+
+  /* the main action of each row: open that decklist */
+  .deck-button {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.35rem 1.1rem 0.3rem;
+    border-radius: 999px;
+    background: var(--apl-yellow);
+    color: var(--apl-navy);
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 1rem;
+    line-height: 1;
+    text-transform: uppercase;
+    white-space: nowrap;
+    transition: background-color 150ms ease;
+  }
+  .deck-button:hover,
+  .deck-button:focus-visible {
+    background: var(--apl-orange); /* navy on orange: a brand-book combo */
+  }
+
   /* a thin brand-yellow line where a new event starts; 2px so it wins over
      the row's 1px divider in the collapsed table borders */
   .event-start > td {

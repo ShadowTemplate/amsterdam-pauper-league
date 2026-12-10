@@ -18,17 +18,56 @@ const nextEvent = EVENTS
 
 // Drop the trailing " – 2027" year suffix for display.
 const displayName = nextEvent?.name.replace(/\s+–\s+\d{4}$/, "");
+
+// The Stroopwafel IPT gets its own banner: the mascot from the event's
+// posters, big, with the key facts and a register button. Facts the event data doesn't hold live here.
+const isStroopwafel = !!nextEvent && /stroopwafel/i.test(nextEvent.name);
+const STROOPWAFEL = { maxPlayers: 256, city: "Amsterdam" };
+const shortDate = nextEvent
+  ? new Date(`${nextEvent.date}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
+  : "";
 ---
 
 {
-  nextEvent && (
+  isStroopwafel && nextEvent ? (
     <div
       id="registration-banner"
-      class:list={["w-full bg-[#d7cf08] text-[#012031]", { "sticky top-14 z-40": pinned }]}
+      class:list={["sw-banner w-full", { "sticky top-[var(--header-h)] z-40": pinned }]}
+    >
+      <a
+        href={nextEvent.registrationUrl ?? `/events/${nextEvent.slug}`}
+        target={nextEvent.registrationUrl ? "_blank" : undefined}
+        rel={nextEvent.registrationUrl ? "noopener noreferrer" : undefined}
+        class="sw-inner mx-auto max-w-screen-xl"
+      >
+        <img class="sw-mascot" src="/brand/stroopwafel-mascot.webp" alt="" width="440" height="435" />
+        <span class="sw-title">
+          Stroopwafel<span class="sw-ipt">IPT</span>
+        </span>
+        <span class="sw-facts">
+          <span class="sw-fact sw-fact--date">
+            <span class="sm:hidden">{shortDate}</span>
+            <span class="hidden sm:inline">{formatDate(nextEvent.date)}</span>
+          </span>
+          <span class="sw-fact sw-fact--venue">{nextEvent.venue.replace(/\s+Hostel$/, "")}, {STROOPWAFEL.city}</span>
+          <span class="sw-fact sw-fact--players">Up to {STROOPWAFEL.maxPlayers} players</span>
+        </span>
+        <span class="sw-cta">
+          {nextEvent.registrationUrl ? (
+            <>Register<span class="hidden sm:inline">&nbsp;now</span> <span aria-hidden="true">→</span></>
+          ) : (
+            <>Registration opens soon</>
+          )}
+        </span>
+      </a>
+    </div>
+  ) : nextEvent && (
+    <div
+      id="registration-banner"
+      class:list={["w-full bg-[#d7cf08] text-[#012031]", { "sticky top-[var(--header-h)] z-40": pinned }]}
     >
       {/* brand book combo navy (#012031) on yellow (#D7CF08): "tolerated" for small text */}
       <div class="mx-auto max-w-screen-lg px-4 py-2.5 text-sm text-center font-medium">
-        →{" "}
         {nextEvent.registrationUrl ? (
           <a
             href={nextEvent.registrationUrl}
@@ -45,8 +84,7 @@ const displayName = nextEvent?.name.replace(/\s+–\s+\d{4}$/, "");
           >
             The <strong>{displayName}</strong> is coming on {formatDate(nextEvent.date)}! Registration opens soon.
           </a>
-        )}{" "}
-        ←
+        )}
       </div>
     </div>
   )
@@ -68,3 +106,142 @@ const displayName = nextEvent?.name.replace(/\s+–\s+\d{4}$/, "");
     </script>
   )
 }
+
+<style>
+  /* ── Stroopwafel IPT banner ─────────────────────────────────────────── */
+  .sw-banner {
+    /* no position here: it would override the "sticky" of the pinned banner */
+    overflow: hidden;
+    background: var(--apl-navy);
+    border-bottom: 3px solid var(--apl-yellow);
+  }
+
+  .sw-inner {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem 1.75rem;
+    height: 7.5rem;
+    padding: 0 1rem 0 9rem;
+    color: var(--apl-light);
+  }
+  @media (min-width: 640px) {
+    .sw-inner {
+      padding: 0 1.5rem 0 11.75rem;
+    }
+  }
+
+  /* the mascot stands on the yellow bottom line, like on the poster's ground,
+     so big that the tips of its hair leave the top of the banner */
+  .sw-mascot {
+    position: absolute;
+    left: 0.5rem;
+    bottom: 0;
+    height: 9.25rem;
+    width: auto;
+    pointer-events: none;
+    transform-origin: 50% 100%;
+    transition: transform 250ms cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+  @media (min-width: 640px) {
+    .sw-mascot {
+      left: 1.5rem;
+    }
+  }
+  .sw-inner:hover .sw-mascot,
+  .sw-inner:focus-visible .sw-mascot {
+    transform: rotate(-6deg) translateY(-0.35rem);
+  }
+
+  .sw-title {
+    flex-shrink: 0;
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: clamp(1.6rem, 3.4vw, 2.6rem);
+    line-height: 1;
+    letter-spacing: -0.01em;
+    color: var(--apl-yellow);
+  }
+  .sw-ipt {
+    margin-left: 0.2em;
+    font-size: 0.45em;
+    vertical-align: 0.15em;
+  }
+
+  .sw-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.15rem 1.5rem;
+    min-width: 0;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+  .sw-fact {
+    white-space: nowrap;
+  }
+  .sw-fact--venue,
+  .sw-fact--players {
+    display: none;
+  }
+  @media (min-width: 1024px) {
+    .sw-fact--venue {
+      display: inline;
+    }
+  }
+  @media (min-width: 1280px) {
+    .sw-fact--players {
+      display: inline;
+    }
+  }
+
+  .sw-cta {
+    margin-left: auto;
+    flex-shrink: 0;
+    border-radius: 999px;
+    background: var(--apl-yellow);
+    color: var(--apl-navy);
+    padding: 0.55rem 1.1rem;
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 1.05rem;
+    line-height: 1;
+    white-space: nowrap;
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+  .sw-inner:hover .sw-cta {
+    background: var(--apl-light);
+  }
+
+  /* small screens: title over the date, the button on the right */
+  @media (max-width: 639px) {
+    .sw-inner {
+      height: 5.5rem;
+      gap: 0.5rem;
+      padding-left: 7rem;
+      padding-right: 0.75rem;
+    }
+    .sw-title {
+      align-self: flex-start;
+      margin-top: 1.1rem;
+      font-size: 1.5rem;
+    }
+    .sw-facts {
+      position: absolute;
+      left: 7rem;
+      bottom: 0.9rem;
+      font-size: 0.75rem;
+    }
+    .sw-mascot {
+      left: 0.25rem;
+      height: 6.6rem;
+    }
+    .sw-cta {
+      font-size: 0.95rem;
+      padding: 0.5rem 0.9rem;
+    }
+  }
+
+  .sw-inner:focus-visible {
+    outline-offset: -4px;
+  }
+</style>

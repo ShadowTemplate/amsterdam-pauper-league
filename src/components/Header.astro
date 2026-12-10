@@ -1,93 +1,168 @@
 ---
+// Sticky top bar: the APL horizontal logo (home) on the left, the sections in the brand
+// display face on the right. The current section is yellow with a thick
+// straight underline. Its height is --header-h (globals.css): the burst, the
+// banner and the snap blocks are all positioned below that height.
 import { CURRENT_SEASON_YEAR } from "@/lib/current-season";
+import aplLogoSvg from "../../public/brand/apl-logo-horizontal.svg?raw";
 
 const navLinks = [
-  { href: "/", label: "Home" },
-  { href: `/seasons/${CURRENT_SEASON_YEAR}`, label: "Seasons" },
-  { href: "/players", label: "Players" },
-  { href: "/archetypes", label: "Archetypes" },
-  { href: "/decks", label: "Decks" },
-  { href: "/faq", label: "FAQ" },
+  { href: "/", label: "Home", match: (p: string) => p === "/" },
+  {
+    href: `/seasons/${CURRENT_SEASON_YEAR}`,
+    label: "Seasons",
+    match: (p: string) => p.startsWith("/seasons") || p.startsWith("/events"),
+  },
+  { href: "/players", label: "Players", match: (p: string) => p.startsWith("/players") },
+  { href: "/archetypes", label: "Archetypes", match: (p: string) => p.startsWith("/archetypes") },
+  { href: "/faq", label: "FAQ", match: (p: string) => p.startsWith("/faq") },
 ];
+
+const path = Astro.url.pathname;
+const links = navLinks.map((link) => ({ ...link, current: link.match(path) }));
 ---
 
-<header class="sticky top-0 z-50 w-full shadow-xs bg-background border-b border-border">
-  <div class="container mx-auto flex h-14 max-w-screen-lg items-center justify-between px-4 md:grid md:grid-cols-[1fr_auto_1fr]">
-    <!-- Left: intentionally empty (keeps the nav centred and the menu button on the right) -->
-    <div></div>
+<header class="site-header sticky top-0 z-50 w-full">
+  <div class="mx-auto flex h-[var(--header-h)] max-w-screen-xl items-center justify-between gap-6 px-4 sm:px-6">
+    <a href="/" class="site-mark" aria-label="Amsterdam Pauper League, home">
+      <span set:html={aplLogoSvg} />
+    </a>
 
-    <!-- Desktop nav (center) -->
-    <nav class="hidden md:flex items-center gap-6 text-sm">
-      {
-        navLinks.map((link) => (
-          <a
-            href={link.href}
-            class="text-muted-foreground hover:text-foreground transition-colors"
-          >
-            {link.label}
-          </a>
-        ))
-      }
+    <!-- Desktop nav -->
+    <nav class="hidden md:block" aria-label="Main">
+      <ul class="flex items-center gap-1">
+        {links.map((link) => (
+          <li>
+            <a href={link.href} class="nav-link" aria-current={link.current ? "page" : undefined}>
+              {link.label}
+            </a>
+          </li>
+        ))}
+      </ul>
     </nav>
 
-    <!-- Mobile menu button (right) -->
-    <div class="flex items-center justify-end gap-2">
-      <button
-        id="mobile-menu-btn"
-        aria-label="Open menu"
-        class="md:hidden p-2 rounded-md hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
-      >
-        <svg
-          id="menu-icon-open"
-          class="h-5 w-5"
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <line x1="4" x2="20" y1="6" y2="6"></line>
-          <line x1="4" x2="20" y1="12" y2="12"></line>
-          <line x1="4" x2="20" y1="18" y2="18"></line>
-        </svg>
-        <svg
-          id="menu-icon-close"
-          class="hidden h-5 w-5"
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M18 6 6 18"></path>
-          <path d="m6 6 12 12"></path>
-        </svg>
-      </button>
-    </div>
+    <!-- Mobile menu button -->
+    <button
+      id="mobile-menu-btn"
+      type="button"
+      aria-label="Menu"
+      aria-expanded="false"
+      aria-controls="mobile-menu"
+      class="menu-btn md:hidden"
+    >
+      <svg id="menu-icon-open" class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true">
+        <path d="M4 7h16M4 12h16M4 17h10" />
+      </svg>
+      <svg id="menu-icon-close" class="hidden h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true">
+        <path d="M18 6 6 18M6 6l12 12" />
+      </svg>
+    </button>
   </div>
 
-  <!-- Mobile nav -->
-  <div id="mobile-menu" class="hidden md:hidden border-t border-border bg-background">
-    <nav class="container mx-auto max-w-screen-lg px-4 py-3 flex flex-col gap-3">
-      {
-        navLinks.map((link) => (
-          <a
-            href={link.href}
-            class="text-sm text-muted-foreground hover:text-foreground transition-colors py-1"
-          >
-            {link.label}
-          </a>
-        ))
-      }
+  <!-- Mobile nav: big display-face links on navy -->
+  <div id="mobile-menu" class="mobile-menu hidden md:hidden">
+    <nav aria-label="Main">
+      <ul class="flex flex-col gap-1 px-4 pb-6 pt-2 sm:px-6">
+        {links.map((link) => (
+          <li>
+            <a href={link.href} class="nav-link nav-link--big" aria-current={link.current ? "page" : undefined}>
+              {link.label}
+            </a>
+          </li>
+        ))}
+      </ul>
     </nav>
   </div>
 </header>
+
+<style>
+  .site-header {
+    background: var(--apl-navy);
+    box-shadow: 0 1px 0 rgb(245 243 244 / 0.08);
+  }
+
+  /* APL horizontal logo from the brand book: the falling-figure icon and the
+     logotype block side by side, in yellow */
+  .site-mark {
+    display: flex;
+    align-items: center;
+    color: var(--apl-yellow);
+  }
+  .site-mark :global(svg) {
+    display: block;
+    height: 3.1rem;
+    width: auto;
+  }
+
+  .nav-link {
+    position: relative;
+    display: inline-block;
+    padding: 0.45rem 0.8rem 0.55rem;
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 1.05rem;
+    letter-spacing: 0.01em;
+    line-height: 1;
+    text-transform: uppercase;
+    color: var(--apl-light);
+    transition: color 150ms ease;
+  }
+  .nav-link:hover {
+    color: var(--apl-yellow);
+  }
+
+  /* current section: yellow, with a thick straight bar underneath, rounded
+     like the strokes of the display face */
+  .nav-link[aria-current="page"] {
+    color: var(--apl-yellow);
+  }
+  .nav-link[aria-current="page"]::after {
+    content: "";
+    position: absolute;
+    left: 0.8rem;
+    right: 0.8rem;
+    bottom: 0;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--apl-yellow);
+  }
+
+  .menu-btn {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 999px;
+    color: var(--apl-light);
+    transition: color 150ms ease, background-color 150ms ease;
+  }
+  @media (min-width: 768px) {
+    .menu-btn {
+      display: none;
+    }
+  }
+  .menu-btn:hover,
+  .menu-btn[aria-expanded="true"] {
+    background: var(--apl-yellow);
+    color: var(--apl-navy);
+  }
+
+  .mobile-menu {
+    background: var(--apl-navy);
+    box-shadow: 0 1px 0 rgb(245 243 244 / 0.08);
+  }
+  .nav-link--big {
+    padding: 0.4rem 0 0.7rem;
+    font-size: 2.5rem;
+  }
+  .nav-link--big[aria-current="page"]::after {
+    left: 0;
+    right: auto;
+    width: 4.5rem;
+    height: 7px;
+  }
+
+</style>
 
 <script>
   const menuBtn = document.getElementById("mobile-menu-btn");
@@ -97,6 +172,7 @@ const navLinks = [
 
   menuBtn?.addEventListener("click", () => {
     const isOpen = mobileMenu?.classList.toggle("hidden") === false;
+    menuBtn.setAttribute("aria-expanded", String(isOpen));
     openIcon?.classList.toggle("hidden", isOpen);
     closeIcon?.classList.toggle("hidden", !isOpen);
   });

@@ -1,0 +1,40 @@
+---
+// One physical card in a pile on the deck page. The first copy of a card in a
+// pile carries the name for screen readers and opens the card preview (the
+// shared CardPreviewPopup listens for data-card-front); the copies under it
+// are decorative.
+import { CARD_IMAGES } from "@/lib/data/card-images";
+import { CARD_ORACLE } from "@/lib/data/card-oracle";
+
+interface Props {
+  name: string;
+  /** copies of this card in the pile, announced on the first one */
+  copies: number;
+  /** false for the 2nd, 3rd... copy of the same card */
+  first: boolean;
+  style?: string;
+}
+
+const { name, copies, first, style } = Astro.props;
+const image = CARD_IMAGES[name];
+const oracle = CARD_ORACLE[name];
+---
+
+<div
+  class="pile-card"
+  style={style}
+  data-card-front={image?.front}
+  data-card-back={image?.back}
+  data-card-name={image && name}
+  data-card-oracle={image && oracle && JSON.stringify(oracle)}
+  tabindex={image && first ? 0 : undefined}
+  role={image && first ? "button" : undefined}
+  aria-label={first ? `${copies} × ${name}` : undefined}
+  aria-hidden={first ? undefined : "true"}
+>
+  {image ? (
+    <img src={image.front} alt="" loading="lazy" decoding="async" />
+  ) : (
+    <span class="pile-card-placeholder">{name}</span>
+  )}
+</div>

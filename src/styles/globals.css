@@ -20,36 +20,49 @@
 }
 
 @layer base {
+  /* APL Brand Book palette. Navy is the ground, light the text; yellow only
+     marks what you can act on or what is selected; orange and purple belong to
+     the burst art and the big section buttons. */
   :root {
-    --radius: 0.75rem;
-    --background: #112236;
-    --foreground: #e8eef8;
-    --card: #112236;
-    --card-foreground: #e8eef8;
-    --popover: #112236;
-    --popover-foreground: #e8eef8;
-    --primary: #f0c030;
-    --primary-foreground: #0d1829;
-    --secondary: #172440;
-    --secondary-foreground: #e8eef8;
-    --muted: #172440;
-    --muted-foreground: #7890b8;
-    --accent: #172440;
-    --accent-foreground: #e8eef8;
-    --destructive: #dc2626;
-    --destructive-foreground: #e8eef8;
-    --border: #2e4e7a;
-    --input: #172440;
-    --ring: #f0c030;
-    --header-height: 56px;
-    --sidebar: #172440;
-    --sidebar-foreground: #e8eef8;
-    --sidebar-primary: #f0c030;
-    --sidebar-primary-foreground: #0d1829;
-    --sidebar-accent: #1e3050;
-    --sidebar-accent-foreground: #e8eef8;
-    --sidebar-border: #1e3050;
-    --sidebar-ring: #f0c030;
+    --radius: 0.5rem;
+    --apl-navy: #012031;
+    --apl-navy-raised: #0a2d43;
+    --apl-light: #f5f3f4;
+    --apl-yellow: #d7cf08;
+    --apl-orange: #ff4e00;
+    --apl-purple: #a37ac9;
+
+    --background: var(--apl-navy);
+    --foreground: var(--apl-light);
+    --card: var(--apl-navy-raised);
+    --card-foreground: var(--apl-light);
+    --popover: var(--apl-navy-raised);
+    --popover-foreground: var(--apl-light);
+    --primary: var(--apl-yellow);
+    --primary-foreground: var(--apl-navy);
+    --secondary: var(--apl-navy-raised);
+    --secondary-foreground: var(--apl-light);
+    --muted: var(--apl-navy-raised);
+    --muted-foreground: #9db0c0;
+    --accent: #123a54;
+    --accent-foreground: var(--apl-light);
+    --destructive: var(--apl-orange);
+    --destructive-foreground: var(--apl-navy);
+    --border: #1d4762;
+    --input: var(--apl-navy-raised);
+    --ring: var(--apl-yellow);
+    /* height of the sticky top menu; the burst background, the pinned
+       banner and the full-window blocks are all placed below it */
+    --header-h: 4rem;
+    --header-height: var(--header-h);
+    --sidebar: var(--apl-navy-raised);
+    --sidebar-foreground: var(--apl-light);
+    --sidebar-primary: var(--apl-yellow);
+    --sidebar-primary-foreground: var(--apl-navy);
+    --sidebar-accent: #123a54;
+    --sidebar-accent-foreground: var(--apl-light);
+    --sidebar-border: #123a54;
+    --sidebar-ring: var(--apl-yellow);
   }
 }
 
@@ -97,10 +110,33 @@
     background-color: var(--background);
     color: var(--foreground);
     font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    line-height: 1.6;
+  }
+  ::selection {
+    background: var(--apl-yellow);
+    color: var(--apl-navy);
+  }
+  /* one focus style everywhere: the brand yellow, offset so it reads on any
+     of the brand colours */
+  :focus-visible {
+    outline: 2px solid var(--apl-yellow);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
 @layer components {
+  /* DeFonte Plus is the brand's voice: page titles, section titles and the
+     big numbers. Everything else stays in Geist Mono. */
   .heading-display {
     font-family: var(--font-display);
     font-weight: 600;
@@ -109,18 +145,39 @@
     line-height: 0.95;
   }
 
-  /* a big number with a caption, on glass over the burst background */
-  .stat-card {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 0.25rem;
-    padding: 1.25rem 1rem;
-    border: 1px solid var(--border);
-    border-radius: 0.75rem;
-    background: rgb(17 34 54 / 0.7);
-    backdrop-filter: blur(4px);
-    text-align: center;
+  /* A match record written the way players say it, 53-22-5, set large in the
+     display face, with a quiet caption naming each number underneath. */
+  .scoreline {
+    display: inline-grid;
+    grid-auto-flow: column;
+    column-gap: 0.15em;
+    align-items: end;
+    font-family: var(--font-display);
+    font-weight: 600;
+    line-height: 0.9;
+    font-variant-numeric: tabular-nums;
+  }
+  .scoreline-sep {
+    color: var(--apl-yellow);
+  }
+  /* a word set before a figure in a scoreline ("top 12%"): smaller */
+  .scoreline-word {
+    margin-right: 0.12em;
+    font-size: 0.5em;
+    text-transform: uppercase;
+  }
+  .scoreline-caption {
+    display: block;
+    margin-top: 0.5rem;
+    font-family: var(--font-sans);
+    font-size: 0.8125rem;
+    color: var(--muted-foreground);
+  }
+
+  /* section label: sentence case, set a step above body in the text face */
+  .label {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--muted-foreground);
   }
 }

@@ -123,7 +123,7 @@ const faqs = [
 <Layout title="FAQ – Amsterdam Pauper League">
   <main class="flex-1">
     <div class="container mx-auto max-w-screen-lg px-4 py-12">
-      <h1 class="text-4xl font-bold tracking-tighter mb-2">
+      <h1 class="heading-display text-5xl sm:text-6xl mb-3">
         Frequently Asked Questions
       </h1>
       <p class="text-muted-foreground mb-8">
@@ -144,7 +144,7 @@ const faqs = [
 
       {faqs.map(({ id, title, content }, index) => (
         <section id={id} class:list={["py-8 scroll-mt-20", index < faqs.length - 1 && "border-b border-border"]}>
-          <h2 class="text-2xl font-bold mb-4 group">
+          <h2 class="heading-display text-3xl mb-4 group">
             {title}<a href={`#${id}`} class="inline-block ml-2 opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-primary text-lg font-normal" aria-label="Link to section">#</a>
           </h2>
           <div class="text-muted-foreground leading-relaxed" set:html={content} />

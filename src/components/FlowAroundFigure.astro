@@ -20,9 +20,9 @@ import halo from "@/assets/landing-figure-halo.json";
     const rem = parseFloat(getComputedStyle(root).fontSize);
     const snapPadding = parseFloat(getComputedStyle(root).scrollPaddingTop) || 0;
 
-    // BurstBackground's frame: the window below the 3.5rem header; the
+    // BurstBackground's frame: the window below the header (--header-h); the
     // artwork is scaled to fit it ("meet") and centred
-    const frameTop = 3.5 * rem;
+    const frameTop = parseFloat(getComputedStyle(root).getPropertyValue("--header-h")) * rem;
     const width = innerWidth;
     const height = innerHeight - frameTop;
     const scale = Math.min(width, height) / ARTBOARD;

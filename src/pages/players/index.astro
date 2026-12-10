@@ -1,79 +1,403 @@
 ---
 import Layout from "@/layouts/Layout.astro";
 import BurstBackground from "@/components/BurstBackground.astro";
-import QuickSearch from "@/components/QuickSearch.astro";
-import BlockScroll from "@/components/BlockScroll.astro";
-import { PLAYERS } from "@/lib/data-layer";
+import AwardIcon from "@/components/AwardIcon.astro";
+import { PLAYERS, getLeagueSeason, getPlayerDetail } from "@/lib/data-layer";
+import { AVAILABLE_YEARS, CURRENT_SEASON_YEAR } from "@/lib/current-season";
+import { roundsOf, winRateInterval, winRateOf } from "@/lib/player-stats";
 
 const players = PLAYERS;
 
-// The big "Players" title is hidden for now (kept for screen readers), as on
-// the archetypes page; set to true to bring it back.
-const SHOW_TITLE = false;
+// every award each player won, season by season, oldest first: the champion's
+// cup (finished seasons only), then flights, then byes, each once per season
+type Award = { type: "champion" | "flight" | "bye"; year: number };
+const awards = new Map<string, Award[]>();
+for (const year of [...AVAILABLE_YEARS].sort((a, b) => a - b)) {
+  for (const s of getLeagueSeason(year)?.standings ?? []) {
+    const won: Award[] = [];
+    if (year < CURRENT_SEASON_YEAR && s.position === 1) won.push({ type: "champion", year });
+    if (s.flight) won.push({ type: "flight", year });
+    if (s.bye) won.push({ type: "bye", year });
+    if (won.length) awards.set(s.playerSlug, [...(awards.get(s.playerSlug) ?? []), ...won]);
+  }
+}
+const ORDER = { champion: 0, flight: 1, bye: 2 };
+for (const list of awards.values()) list.sort((a, b) => ORDER[a.type] - ORDER[b.type] || a.year - b.year);
+
+// one row per player: win rate (byes as wins) and its 95% interval, which is
+// wide for players with few rounds and narrow for regulars
+const rows = players.map((p) => {
+  const stats = getPlayerDetail(p.slug)?.stats;
+  const rounds = stats ? roundsOf(stats) : 0;
+  const rate = stats && rounds > 0 ? winRateOf(stats) : null;
+  const [low, high] = stats && rounds > 0 ? winRateInterval(stats) : [0, 0];
+  return { ...p, rounds, rate, low, high, awards: awards.get(p.slug) ?? [] };
+});
+// the page is built in Ranking order (the default): by the low end of each
+// player's range, so a high rate over many rounds ranks above the same rate
+// over a handful; same low end, more rounds first; players without matches
+// last. The toggle re-sorts A–Z.
+const ranked = [...rows].sort(
+  (a, b) => (b.rate === null ? -1 : b.low) - (a.rate === null ? -1 : a.low) || b.rounds - a.rounds,
+);
+const ROUND_FILTERS = [0, 20, 50]; // "All", "20+", "50+" rounds
+const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
+
 ---
 
 <Layout title="Players – Amsterdam Pauper League">
   <!-- fixed background: the page content below scrolls over it -->
   <BurstBackground />
   <main>
-    <!-- Same block, centring and arrangement as the archetypes page: the
-         count with "Show all" on one line, then a compact search bar -->
-    <div id="search" class="players-hero snap-block flex flex-col items-center justify-center px-4">
-      <div class="w-full max-w-lg">
-        <h1 class:list={["heading-display text-5xl sm:text-7xl mb-3", { "sr-only": !SHOW_TITLE }]}>Players</h1>
-        <div class="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <p class="text-muted-foreground md:text-lg">
-            {players.length} players in our community
-          </p>
-          <a
-            href="#all"
-            class="flex h-8 shrink-0 items-center rounded-lg border border-border bg-background/80 px-3 text-sm backdrop-blur hover:bg-muted/60 transition-colors"
-          >
-            Show all ↓
-          </a>
+    <!-- Every player, by win rate or by name, straight away -->
+    <section id="all" class="mx-auto w-full max-w-3xl px-4 py-12">
+      <div class="mb-4 flex flex-wrap items-end justify-between gap-4">
+        <h1 class="heading-display text-4xl sm:text-5xl">Players</h1>
+        <div class="flex flex-wrap gap-2">
+          <div class="sort-toggle" role="group" aria-label="Sort players">
+            <button
+              type="button"
+              data-sort="rate"
+              aria-pressed="true"
+              title="Sorted by the low end of each player's range, so a steady record beats a lucky few rounds"
+            >
+              Ranking
+            </button>
+            <button type="button" data-sort="name" aria-pressed="false">A–Z</button>
+          </div>
+          <div class="sort-toggle" role="group" aria-label="Show players with at least">
+            {ROUND_FILTERS.map((min) => (
+              <button type="button" data-min={min} aria-pressed={String(min === 0)}>
+                {min === 0 ? "All" : `${min}+ rds`}
+              </button>
+            ))}
+          </div>
         </div>
-        <QuickSearch
-          noun="players"
-          compact
-          items={players.map((p) => ({ name: p.name, href: `/players/${p.slug}` }))}
-        />
       </div>
-    </div>
-
-    <!-- Every player, alphabetically; slides up over the fixed background -->
-    <section id="all" class="snap-block mx-auto w-full max-w-screen-lg px-4 py-12">
-      <h2 class="heading-display text-4xl sm:text-5xl mb-6">All players</h2>
-      <ol class="columns-1 md:columns-2 gap-x-8 rounded-xl border border-border bg-background/70 p-4 backdrop-blur-sm">
+      <!-- filters the list below as you type -->
+      <div class="mb-3 flex items-center gap-3">
+        <label class="player-search">
+          <input
+            type="search"
+            placeholder="Search a player…"
+            aria-label="Search players by name"
+            aria-keyshortcuts="Control+F Meta+F"
+            autocomplete="off"
+          />
+          <!-- the shortcut that jumps here (⌘F on Mac, set by the script) -->
+          <kbd class="player-search-key" aria-hidden="true">Ctrl F</kbd>
+        </label>
+        <span class="player-count shrink-0 text-xs text-muted-foreground">{rows.length} players</span>
+      </div>
+      <div class="player-table rounded-xl border border-border bg-background/70 p-2 sm:p-4 backdrop-blur-sm">
+      <!-- how each figure is worked out shows on hover over its column title -->
+      <div class="player-row player-head">
+        <span>Player</span>
+        <span data-tip="Cups, flights and byes won, season by season">Achievements</span>
+        <span class="text-right" data-tip="Wins over rounds played; byes count as wins">Win rate</span>
+        <span data-tip="Where the win rate likely falls: wide for players with few rounds, narrow for regulars">Range</span>
+        <span class="text-right" data-tip="Rounds played, byes included">Rounds</span>
+      </div>
+      <ol class="player-list">
         {
-          players.map((p, i) => (
-            <li class="break-inside-avoid">
-              <a
-                href={`/players/${p.slug}`}
-                class="flex items-baseline gap-3 border-b border-border px-2 py-1.5 hover:bg-muted/50 transition-colors"
-              >
-                <span class="w-7 shrink-0 text-right font-mono text-sm text-muted-foreground">{i + 1}</span>
-                <span class="flex-1 truncate">{p.name}</span>
+          ranked.map((p) => (
+            <li data-name={p.name.toLowerCase()} data-low={p.rate === null ? -1 : p.low} data-rounds={p.rounds}>
+              <a href={`/players/${p.slug}`} class="player-row">
+                <span class="player-name">{p.name}</span>
+                <span class="player-awards">
+                  {p.awards.map((a) => <AwardIcon type={a.type} year={a.year} />)}
+                </span>
+                <span class="player-rate">{p.rate === null ? "–" : `${Math.round(p.rate * 100)}%`}</span>
+                {p.rate === null ? (
+                  <span class="rate-bar" aria-hidden="true" />
+                ) : (
+                  <span
+                    class="rate-bar"
+                    title={`${p.rounds} ${p.rounds === 1 ? "round" : "rounds"}, likely between ${Math.round(p.low * 100)}% and ${Math.round(p.high * 100)}%`}
+                    aria-hidden="true"
+                  >
+                    <span class="rate-range" style={`left: ${pct(p.low)}; width: ${pct(p.high - p.low)}`} />
+                    <span class="rate-dot" style={`left: ${pct(p.rate)}`} />
+                  </span>
+                )}
+                <span class="player-rounds">{p.rounds > 0 ? p.rounds : ""}</span>
               </a>
             </li>
           ))
         }
       </ol>
+      </div>
     </section>
   </main>
-  <!-- one wheel gesture moves between the top block and the full list -->
-  <BlockScroll />
 </Layout>
 
+<script>
+  // Two toggles over the list: the order (Ranking, as built, or A–Z) and a
+  // minimum number of rounds.
+  const list = document.querySelector<HTMLOListElement>(".player-list");
+  const count = document.querySelector<HTMLElement>(".player-count");
+  const sortButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-sort]")];
+  const minButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-min]")];
+  if (list) {
+    const byRate = [...list.children] as HTMLLIElement[];
+    const num = (li: HTMLLIElement, key: string) => Number(li.dataset[key]);
+    const byName = [...byRate].sort((a, b) => a.dataset.name!.localeCompare(b.dataset.name!));
+    const search = document.querySelector<HTMLInputElement>(".player-search input");
+    let order = byRate;
+    let min = 0;
+    let query = "";
+    const render = () => {
+      let shown = 0;
+      for (const li of order) {
+        li.hidden = num(li, "rounds") < min || !li.dataset.name!.includes(query);
+        if (!li.hidden) shown++;
+      }
+      list.replaceChildren(...order);
+      if (count) count.textContent = `${shown} ${shown === 1 ? "player" : "players"}`;
+    };
+    const press = (buttons: HTMLButtonElement[], pressed: HTMLButtonElement) => {
+      for (const b of buttons) b.setAttribute("aria-pressed", String(b === pressed));
+    };
+    for (const button of sortButtons) {
+      button.addEventListener("click", () => {
+        press(sortButtons, button);
+        order = button.dataset.sort === "rate" ? byRate : byName;
+        render();
+      });
+    }
+    // Ctrl+F (⌘F on Mac) jumps to the search instead of the browser's own
+    // find; on Mac, Ctrl+F stays the native caret binding
+    const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+    const key = document.querySelector<HTMLElement>(".player-search-key");
+    if (isMac && key) key.textContent = "⌘F";
+    document.addEventListener("keydown", (e) => {
+      const modifier = isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+      if (!search || !modifier || e.altKey || e.shiftKey || e.key.toLowerCase() !== "f") return;
+      e.preventDefault();
+      search.focus();
+      search.select();
+    });
+    search?.addEventListener("input", () => {
+      query = search.value.trim().toLowerCase();
+      render();
+    });
+    for (const button of minButtons) {
+      button.addEventListener("click", () => {
+        press(minButtons, button);
+        min = Number(button.dataset.min);
+        render();
+      });
+    }
+  }
+</script>
+
 <style>
-  /* the window below the header and banner, so the first scroll goes
-     straight to the list */
-  .players-hero {
-    height: calc(100vh - 3.5rem - var(--banner-h, 0px));
-    height: calc(100dvh - 3.5rem - var(--banner-h, 0px));
+  :global(html) {
+    scroll-padding-top: var(--header-h); /* blocks land clear of the sticky header */
   }
 
-  :global(html) {
-    scroll-padding-top: 3.5rem; /* blocks land clear of the sticky header */
+  /* segmented toggle, like the deck page's view buttons */
+  .sort-toggle {
+    display: inline-flex;
+    padding: 0.25rem;
+    border-radius: 999px;
+    background: var(--apl-navy-raised);
+    box-shadow: inset 0 0 0 1px var(--border);
+    font-size: 0.875rem;
+  }
+  .sort-toggle button {
+    padding: 0.3rem 0.9rem;
+    border-radius: 999px;
+    color: var(--apl-light);
+    transition: color 150ms ease, background-color 150ms ease;
+  }
+  .sort-toggle button[aria-pressed="true"] {
+    background: var(--apl-yellow);
+    color: var(--apl-navy);
+  }
+  .sort-toggle button[aria-pressed="false"]:hover {
+    color: var(--apl-yellow);
+  }
+
+  /* one row per player: name, awards, win rate, range bar, rounds; the
+     header row uses the same columns */
+  .player-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 7.5rem 4.25rem clamp(5rem, 20vw, 9rem) 3.25rem;
+    align-items: center;
+    column-gap: 0.85rem;
+    padding: 0.4rem 0.5rem;
+    border-top: 1px solid var(--border);
+    transition: background-color 150ms ease;
+  }
+
+  .player-row:hover {
+    background: rgb(29 71 98 / 0.5);
+  }
+  .player-head {
+    white-space: nowrap;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--muted-foreground);
+    border-top: 0;
+    padding-bottom: 0.6rem;
+  }
+  .player-head:hover {
+    background: none;
+  }
+  /* column titles with an explanation: dotted underline, the text in a
+     bubble on hover */
+  .player-head [data-tip] {
+    position: relative;
+    cursor: help;
+    text-decoration: underline dotted;
+    text-underline-offset: 3px;
+  }
+  .player-head [data-tip]:hover::after {
+    content: attr(data-tip);
+    position: absolute;
+    z-index: 10;
+    top: calc(100% + 0.4rem);
+    right: 0;
+    width: max-content;
+    max-width: 16rem;
+    padding: 0.5rem 0.7rem;
+    border-radius: 0.6rem;
+    background: var(--apl-navy-raised);
+    box-shadow: inset 0 0 0 1px var(--apl-purple);
+    color: var(--apl-light);
+    font-weight: 400;
+    line-height: 1.4;
+    white-space: normal;
+    text-align: left;
+    text-decoration: none;
+  }
+  .player-head > [data-tip]:nth-child(2):hover::after {
+    left: 0;
+    right: auto;
+  }
+
+  .player-search {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+  }
+  .player-search input {
+    width: 100%;
+    height: 2.5rem;
+    padding: 0 4.5rem 0 1rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: rgb(1 32 49 / 0.8);
+    color: var(--apl-light);
+    font-size: 0.9rem;
+  }
+  .player-search input::placeholder {
+    color: var(--muted-foreground);
+  }
+  .player-search input:focus-visible {
+    outline: 2px solid var(--apl-yellow);
+    outline-offset: 2px;
+  }
+  /* the shortcut, inside the bar on the right; hidden once you type */
+  .player-search-key {
+    position: absolute;
+    right: 0.6rem;
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 0.1rem 0.45rem;
+    border-radius: 0.4rem;
+    border: 1px solid var(--border);
+    background: var(--apl-navy-raised);
+    color: var(--muted-foreground);
+    font-family: inherit;
+    font-size: 0.7rem;
+    pointer-events: none;
+  }
+  .player-search input:not(:placeholder-shown) + .player-search-key {
+    display: none;
+  }
+  .player-list li .player-row {
+    border-top: 1px solid var(--border);
+  }
+  .player-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .player-awards {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 1rem;
+  }
+  /* small screens: no room for an awards column, the icons go under the name */
+  @media (max-width: 559px) {
+    .player-row {
+      grid-template-columns: minmax(0, 1fr) 3rem 5rem 2.5rem;
+      grid-template-areas: "name rate bar rounds" "awards rate bar rounds";
+    }
+    .player-head {
+      grid-template-areas: none;
+    }
+    .player-head > :nth-child(2) {
+      display: none;
+    }
+    .player-name { grid-area: name; }
+    .player-awards { grid-area: awards; }
+    .player-awards:empty { display: none; }
+    .player-rate { grid-area: rate; }
+    .rate-bar { grid-area: bar; }
+    .player-rounds { grid-area: rounds; }
+  }
+  .player-rate {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .player-rounds {
+    text-align: right;
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* the 0–100% track, a tick at 50%, the likely range in purple and the
+     measured rate as a yellow dot */
+  .rate-bar {
+    position: relative;
+    height: 0.5rem;
+    border-radius: 999px;
+    background: var(--apl-navy);
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+  .rate-bar::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: -0.15rem;
+    bottom: -0.15rem;
+    width: 1px;
+    background: var(--muted-foreground);
+    opacity: 0.6;
+  }
+  .rate-range {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-radius: 999px;
+    background: var(--apl-purple);
+    opacity: 0.75;
+  }
+  .rate-dot {
+    position: absolute;
+    top: 50%;
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 999px;
+    background: var(--apl-yellow);
+    transform: translate(-50%, -50%);
+    z-index: 1;
   }
 
   @media (prefers-reduced-motion: no-preference) {

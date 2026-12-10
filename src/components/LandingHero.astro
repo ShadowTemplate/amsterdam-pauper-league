@@ -25,7 +25,8 @@ import BurstBackground from "@/components/BurstBackground.astro";
   // Over the first window height of scrolling, fade the burst from full
   // colour to its faint background level, and ease it from the whole window
   // into the frame below the sticky header that every other page uses.
-  const HEADER_REM = 3.5;
+  // the sticky header height, from --header-h in globals.css
+  const HEADER_REM = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-h")) || 4;
   const layers = [...document.querySelectorAll<HTMLElement>(".burst-layer")].map((el) => ({
     el,
     faded: parseFloat(getComputedStyle(el).getPropertyValue("--faded-opacity")) || 0,

@@ -1,114 +1,307 @@
 ---
 import Layout from "@/layouts/Layout.astro";
-import ArchetypeBurst from "@/components/ArchetypeBurst.astro";
-import QuickSearch from "@/components/QuickSearch.astro";
-import BlockScroll from "@/components/BlockScroll.astro";
-import { ARCHETYPES } from "@/lib/data-layer";
+import BurstBackground from "@/components/BurstBackground.astro";
+import { ARCHETYPES, getSeasonMeta } from "@/lib/data-layer";
+import { AVAILABLE_YEARS, CURRENT_SEASON_YEAR } from "@/lib/current-season";
+import { archetypeLook } from "@/lib/archetype-cards";
 
 const archetypes = ARCHETYPES;
-const totalDecks = archetypes.reduce((sum, a) => sum + a.count, 0);
 const mostPlayed = [...archetypes].sort((a, b) => b.count - a.count);
 const decks = (n: number) => `${n} deck${n === 1 ? "" : "s"}`;
 
-// The big "Archetypes" title over the burst is hidden for now (kept for
-// screen readers); set to true to bring it back.
-const SHOW_TITLE = false;
+// the full grid, for all seasons or one season at a time (the toggle above
+// it); each grid is most played first; every tile shows the archetype's
+// representative card (src/lib/archetype-cards.ts)
+const looks = new Map(archetypes.map((a) => [a.slug, archetypeLook(a.slug)]));
+type Entry = { slug: string; name: string; count: number; percentage: string };
+const scopes: { key: string; label: string; list: Entry[] }[] = [
+  { key: "all", label: "All seasons", list: mostPlayed },
+  ...AVAILABLE_YEARS.map((year) => ({
+    key: String(year),
+    label: String(year),
+    list: getSeasonMeta(year)
+      .map((m) => ({ slug: m.archetypeSlug, name: m.archetype, count: m.count, percentage: m.percentage }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
+  })),
+];
+// the grid opens on the current season
+const DEFAULT_SCOPE = String(CURRENT_SEASON_YEAR);
 ---
 
 <Layout title="Archetypes – Amsterdam Pauper League">
-  <!-- fixed background: the page content below scrolls over it -->
-  <ArchetypeBurst archetypes={archetypes} />
+  <!-- fixed background: the page content scrolls over it. The landing block
+       with the archetype burst is archived in
+       src/archive/archetypes-index-burst.astro -->
+  <BurstBackground />
   <main>
-    <div id="search" class="archetypes-hero snap-block over-burst pointer-events-none">
-      <!-- Title and search float over the middle of the burst, leaving the rays
-           around it free for labels; only the box itself takes clicks -->
-      <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-4">
-        <!-- players/index.astro has the same block, so the two pages line up -->
-        <div class="pointer-events-auto w-full max-w-lg" data-burst-avoid>
-          <h1 class:list={["heading-display text-5xl sm:text-7xl mb-3", { "sr-only": !SHOW_TITLE }]}>Archetypes</h1>
-          <div class="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <p class="text-muted-foreground md:text-lg">
-              {totalDecks} total decks · {archetypes.length} archetypes
-            </p>
-            <a
-              href="#all"
-              class="flex h-8 shrink-0 items-center rounded-lg border border-border bg-background/80 px-3 text-sm backdrop-blur hover:bg-muted/60 transition-colors"
-            >
-              Show all ↓
-            </a>
-          </div>
-          <QuickSearch
-            noun="archetypes"
-            compact
-            items={archetypes.map((a) => ({
-              name: a.name,
-              href: `/archetypes/${a.slug}`,
-              detail: `${decks(a.count)} · ${a.percentage}`,
-            }))}
-          />
+    <!-- Every archetype, most played first, for all seasons or one, straight
+         away -->
+    <section id="all" class="mx-auto w-full max-w-screen-lg px-4 py-12">
+      <div class="mb-4 flex flex-wrap items-end justify-between gap-4">
+        <h1 class="heading-display text-4xl sm:text-5xl">Archetypes</h1>
+        <div class="scope-toggle" role="group" aria-label="Season">
+          {scopes.map((scope) => (
+            <button type="button" data-scope={scope.key} aria-pressed={String(scope.key === DEFAULT_SCOPE)}>
+              {scope.label}
+            </button>
+          ))}
         </div>
       </div>
-    </div>
-
-    <!-- Every archetype, most played first; slides up over the fixed burst -->
-    <section id="all" class="snap-block over-burst mx-auto w-full max-w-screen-lg px-4 py-12">
-      <h2 class="heading-display text-4xl sm:text-5xl mb-6">All archetypes</h2>
-      <ol class="columns-1 md:columns-2 gap-x-8 rounded-xl border border-border bg-background/70 p-4 backdrop-blur-sm">
-        {
-          mostPlayed.map((a, i) => (
-            <li class="break-inside-avoid">
-              <a
-                href={`/archetypes/${a.slug}`}
-                class="flex items-baseline gap-3 border-b border-border px-2 py-1.5 hover:bg-muted/50 transition-colors"
-              >
-                <span class="w-7 shrink-0 text-right font-mono text-sm text-muted-foreground">{i + 1}</span>
-                <span class="flex-1 truncate">{a.name}</span>
-                <span class="shrink-0 text-sm text-muted-foreground tabular-nums">
-                  {decks(a.count)} · {a.percentage}
-                </span>
-              </a>
-            </li>
-          ))
-        }
-      </ol>
+      <!-- filters the grid below as you type; same bar as the players page -->
+      <div class="mb-5 flex items-center gap-3">
+        <label class="arch-search">
+          <input
+            type="search"
+            placeholder="Search an archetype…"
+            aria-label="Search archetypes by name"
+            aria-keyshortcuts="Control+F Meta+F"
+            autocomplete="off"
+          />
+          <!-- the shortcut that jumps here (⌘F on Mac, set by the script) -->
+          <kbd class="arch-search-key" aria-hidden="true">Ctrl F</kbd>
+        </label>
+        <span class="arch-count-all shrink-0 text-xs text-muted-foreground"></span>
+      </div>
+      <p class="arch-empty text-muted-foreground" hidden>No archetype matches that name in this season.</p>
+      {scopes.map((scope) => (
+        <ol class="scope-list arch-grid" data-scope={scope.key} hidden={scope.key !== DEFAULT_SCOPE}>
+          {scope.list.map((a, i) => {
+            const look = looks.get(a.slug);
+            return (
+              <li data-name={a.name.toLowerCase()}>
+                <a href={`/archetypes/${a.slug}`} class="arch-tile">
+                  <span class="arch-art">
+                    {look?.image && <img src={look.image} alt="" loading="lazy" decoding="async" />}
+                    <span class="arch-rank">{i + 1}</span>
+                  </span>
+                  <span class="arch-body">
+                    <span class="arch-name">{a.name}</span>
+                    <span class="arch-meta">
+                      <span class="arch-colours">
+                        {look?.colours.map((c) => <img src={`/mana/${c}.png`} alt={c} title={c} class="h-4 w-4" />)}
+                      </span>
+                      <span class="arch-share">{a.percentage}</span>
+                    </span>
+                    <span class="arch-count">{decks(a.count)}</span>
+                  </span>
+                </a>
+              </li>
+            );
+          })}
+        </ol>
+      ))}
     </section>
   </main>
-  <!-- one wheel gesture moves between the top block and the full list -->
-  <BlockScroll />
 </Layout>
 
-<style>
-  /* the window below the header and banner, so the first scroll goes
-     straight to the list */
-  .archetypes-hero {
-    position: relative;
-    height: calc(100vh - 3.5rem - var(--banner-h, 0px));
-    height: calc(100dvh - 3.5rem - var(--banner-h, 0px));
-  }
+<script>
+  // Season toggle over the grid (show that season's grid) and the name search
+  // (filters every grid as you type).
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>(".scope-toggle button")];
+  const lists = [...document.querySelectorAll<HTMLElement>(".scope-list")];
+  const search = document.querySelector<HTMLInputElement>(".arch-search input");
+  const count = document.querySelector<HTMLElement>(".arch-count-all");
+  const empty = document.querySelector<HTMLElement>(".arch-empty");
+  let scope = buttons.find((b) => b.getAttribute("aria-pressed") === "true")?.dataset.scope;
+  let query = "";
 
-  :global(html) {
-    scroll-padding-top: 3.5rem; /* blocks land clear of the sticky header */
-  }
-
-  /* above the fixed burst (z-index 0), which sits above plain page blocks so
-     its rays can take clicks; the hero itself lets clicks through to them */
-  .over-burst {
-    position: relative;
-    z-index: 1;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    :global(html) {
-      scroll-behavior: smooth;
+  const render = () => {
+    let shown = 0;
+    for (const list of lists) {
+      list.hidden = list.dataset.scope !== scope;
+      for (const li of list.children as HTMLCollectionOf<HTMLElement>) {
+        li.hidden = !li.dataset.name!.includes(query);
+        if (!list.hidden && !li.hidden) shown++;
+      }
     }
-  }
-</style>
+    if (count) count.textContent = `${shown} ${shown === 1 ? "archetype" : "archetypes"}`;
+    if (empty) empty.hidden = shown > 0;
+  };
 
-<style is:global>
-  /* the registration banner and the footer also stay above the fixed burst */
-  #registration-banner,
-  body > footer {
+  for (const button of buttons) {
+    button.addEventListener("click", () => {
+      for (const b of buttons) b.setAttribute("aria-pressed", String(b === button));
+      scope = button.dataset.scope;
+      render();
+    });
+  }
+  search?.addEventListener("input", () => {
+    query = search.value.trim().toLowerCase();
+    render();
+  });
+
+  // Ctrl+F (⌘F on Mac) jumps to the search instead of the browser's own
+  // find; on Mac, Ctrl+F stays the native caret binding
+  const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+  const key = document.querySelector<HTMLElement>(".arch-search-key");
+  if (isMac && key) key.textContent = "⌘F";
+  document.addEventListener("keydown", (e) => {
+    const modifier = isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+    if (!search || !modifier || e.altKey || e.shiftKey || e.key.toLowerCase() !== "f") return;
+    e.preventDefault();
+    search.focus();
+    search.select();
+  });
+
+  render();
+</script>
+
+<style>
+  /* name search, the same bar as the players page */
+  .arch-search {
     position: relative;
-    z-index: 1;
+    flex: 1;
+    min-width: 0;
+  }
+  .arch-search input {
+    width: 100%;
+    height: 2.5rem;
+    padding: 0 4.5rem 0 1rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: rgb(1 32 49 / 0.8);
+    color: var(--apl-light);
+    font-size: 0.9rem;
+  }
+  .arch-search input::placeholder {
+    color: var(--muted-foreground);
+  }
+  .arch-search input:focus-visible {
+    outline: 2px solid var(--apl-yellow);
+    outline-offset: 2px;
+  }
+  /* the shortcut, inside the bar on the right; hidden once you type */
+  .arch-search-key {
+    position: absolute;
+    right: 0.6rem;
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 0.1rem 0.45rem;
+    border-radius: 0.4rem;
+    border: 1px solid var(--border);
+    background: var(--apl-navy-raised);
+    color: var(--muted-foreground);
+    font-family: inherit;
+    font-size: 0.7rem;
+    pointer-events: none;
+  }
+  .arch-search input:not(:placeholder-shown) + .arch-search-key {
+    display: none;
+  }
+
+  /* season toggle: same segmented pills as the players list */
+  .scope-toggle {
+    display: inline-flex;
+    flex-wrap: wrap;
+    padding: 0.25rem;
+    border-radius: 999px;
+    background: var(--apl-navy-raised);
+    box-shadow: inset 0 0 0 1px var(--border);
+    font-size: 0.875rem;
+  }
+  .scope-toggle button {
+    padding: 0.3rem 0.9rem;
+    border-radius: 999px;
+    color: var(--apl-light);
+    transition: color 150ms ease, background-color 150ms ease;
+  }
+  .scope-toggle button[aria-pressed="true"] {
+    background: var(--apl-yellow);
+    color: var(--apl-navy);
+  }
+  .scope-toggle button[aria-pressed="false"]:hover {
+    color: var(--apl-yellow);
+  }
+
+  /* the archetype grid: one tile per archetype, card art on top */
+  .arch-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
+    gap: 0.9rem;
+  }
+  .arch-tile {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+    border-radius: 1rem;
+    background: rgb(10 45 67 / 0.85);
+    box-shadow: inset 0 0 0 1px var(--border);
+    backdrop-filter: blur(4px);
+    transition: box-shadow 150ms ease, transform 150ms ease;
+  }
+  .arch-tile:hover,
+  .arch-tile:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--apl-purple);
+    transform: translateY(-2px);
+  }
+  /* the art box of the card, cropped from the full card image */
+  .arch-art {
+    position: relative;
+    display: block;
+    aspect-ratio: 1.37;
+    overflow: hidden;
+    background: var(--apl-navy);
+  }
+  .arch-art img {
+    position: absolute;
+    left: -9.5%;
+    top: -25%;
+    width: 119%;
+    max-width: none;
+    transition: transform 300ms ease;
+  }
+  .arch-tile:hover .arch-art img {
+    transform: scale(1.05);
+  }
+  .arch-rank {
+    position: absolute;
+    left: 0.5rem;
+    top: 0.5rem;
+    min-width: 1.9rem;
+    padding: 0.2rem 0.45rem 0.1rem;
+    border-radius: 999px;
+    background: var(--apl-yellow);
+    color: var(--apl-navy);
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 0.95rem;
+    line-height: 1.1;
+    text-align: center;
+  }
+  .arch-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    padding: 0.7rem 0.85rem 0.8rem;
+  }
+  .arch-name {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 1.15rem;
+    line-height: 1.05;
+    text-transform: uppercase;
+  }
+  .arch-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .arch-colours {
+    display: inline-flex;
+    gap: 0.125rem;
+  }
+  .arch-share {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 1.1rem;
+    color: var(--apl-purple);
+    font-variant-numeric: tabular-nums;
+  }
+  .arch-count {
+    font-size: 0.75rem;
+    line-height: 1.3;
+    color: var(--muted-foreground);
   }
 </style>

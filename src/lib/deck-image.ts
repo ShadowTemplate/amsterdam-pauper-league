@@ -2,6 +2,9 @@
 // Colors, fonts and logo usage follow the APL Brand Book (2026). Deliberately has no
 // price information - the pilot, their result and the list are the focus.
 
+import { PILE_SIZE, buildPiles, type Pile as PileOf } from "@/lib/deck-piles";
+import { TYPE_BAR_ORDER, TYPE_ICON_PATHS } from "@/lib/type-icons";
+
 export interface DeckImageCard {
   name: string;
   quantity: number;
@@ -44,8 +47,6 @@ const PANEL_PAD = 44;
 const COLUMNS = 7;
 const GAP = 24;
 const CARD_RATIO = 936 / 672;
-/** A column ("pile") shows at most this many cards, like MTGGoldfish piles. */
-const PILE_SIZE = 4;
 
 let fontsReady: Promise<void> | undefined;
 
@@ -120,125 +121,17 @@ interface Stack {
   image?: HTMLImageElement;
 }
 
-/** Cards of the same name that sit together in one pile. */
-interface PileEntry {
-  stack: Stack;
-  copies: number;
+type Pile = PileOf<Stack>;
+
+// Built lazily: Path2D only exists in the browser.
+let typeIcons: Record<string, Path2D[]> | undefined;
+function iconPaths(type: string): Path2D[] {
+  typeIcons ??= Object.fromEntries(Object.entries(TYPE_ICON_PATHS).map(([t, paths]) => [t, paths.map(d => new Path2D(d))]));
+  return typeIcons[type] ?? typeIcons.Other;
 }
-
-interface Pile {
-  entries: PileEntry[];
-  total: number;
-}
-
-/**
- * Packs cards into piles of exactly PILE_SIZE cards (only unavoidable leftovers make a
- * smaller pile). A card's copies are never split over two piles unless it has more copies
- * than a pile holds (e.g. basic lands). Cards are matched by size - 3+1, 2+2, 2+1+1,
- * 1+1+1+1 - and piles keep the deck's order by their first card.
- */
-function packWhole(stacks: Stack[]): Pile[] {
-  const chunks: (PileEntry & { order: number })[] = [];
-  for (const stack of stacks) {
-    let left = stack.card.quantity;
-    while (left > 0) {
-      const copies = Math.min(left, PILE_SIZE);
-      left -= copies;
-      chunks.push({ stack, copies, order: chunks.length });
-    }
-  }
-  const ofSize = (size: number) => chunks.filter(chunk => chunk.copies === size);
-
-  const piles: (PileEntry & { order: number })[][] = [];
-  for (const full of ofSize(PILE_SIZE)) piles.push([full]);
-
-  const ones = ofSize(1);
-  for (const three of ofSize(3)) {
-    const one = ones.shift();
-    piles.push(one ? [three, one] : [three]);
-  }
-  const twos = ofSize(2);
-  while (twos.length >= 2) piles.push([twos.shift()!, twos.shift()!]);
-  if (twos.length === 1) piles.push([twos.shift()!, ...ones.splice(0, 2)]);
-  while (ones.length) piles.push(ones.splice(0, PILE_SIZE));
-
-  return piles
-    .map(entries => entries.sort((a, b) => a.order - b.order))
-    .sort((a, b) => a[0].order - b[0].order)
-    .map(entries => ({
-      entries: entries.map(({ stack, copies }) => ({ stack, copies })),
-      total: entries.reduce((sum, entry) => sum + entry.copies, 0),
-    }));
-}
-
-/** Plain sequential fill in deck order: every pile holds exactly PILE_SIZE cards (the last may be short). */
-function packSequential(stacks: Stack[]): Pile[] {
-  const piles: Pile[] = [];
-  for (const stack of stacks) {
-    let left = stack.card.quantity;
-    while (left > 0) {
-      let pile = piles[piles.length - 1];
-      if (!pile || pile.total >= PILE_SIZE) {
-        pile = { entries: [], total: 0 };
-        piles.push(pile);
-      }
-      const chunk = Math.min(left, PILE_SIZE - pile.total);
-      const last = pile.entries[pile.entries.length - 1];
-      if (last && last.stack === stack) last.copies += chunk;
-      else pile.entries.push({ stack, copies: chunk });
-      pile.total += chunk;
-      left -= chunk;
-    }
-  }
-  return piles;
-}
-
-/**
- * Keeps a card's copies together when that costs no extra pile; otherwise falls back to filling
- * piles of exactly PILE_SIZE in order, splitting a playset where needed, so the grid stays even.
- */
-function buildPiles(stacks: Stack[]): Pile[] {
-  const whole = packWhole(stacks);
-  const total = stacks.reduce((sum, stack) => sum + stack.card.quantity, 0);
-  return whole.length > Math.ceil(total / PILE_SIZE) ? packSequential(stacks) : whole;
-}
-
-// Type symbols on a 24x24 grid, drawn with a 2px round stroke (Lucide-style outlines).
-const TYPE_ICONS: Record<string, Path2D[]> = {
-  // Sword
-  Creature: [
-    new Path2D("M14.5 17.5L3 6V3h3l11.5 11.5"),
-    new Path2D("M13 19l6-6M16 16l4 4M19 21l2-2"),
-  ],
-  Planeswalker: [new Path2D("M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z")],
-  Battle: [
-    new Path2D(
-      "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
-    ),
-  ],
-  Instant: [new Path2D("M13 2L4 14h7l-1 8 9-12h-7z")],
-  // Potion
-  Sorcery: [
-    new Path2D("M10 2v7.53a2 2 0 0 1-.21.9L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.07-10.13a2 2 0 0 1-.21-.9V2"),
-    new Path2D("M8.5 2h7M7 16h10"),
-  ],
-  // Cog: toothed ring around a hub.
-  Artifact: [
-    new Path2D("M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14z"),
-    new Path2D("M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5z"),
-    new Path2D("M19 12h3M2 12h3M12 19v3M12 2v3M16.95 16.95l2.12 2.12M7.05 16.95l-2.12 2.12M7.05 7.05L4.93 4.93M16.95 7.05l2.12-2.12"),
-  ],
-  // Backpack
-  Enchantment: [
-    new Path2D("M4 10a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"),
-    new Path2D("M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M8 21v-5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v5M8 10h8"),
-  ],
-  Land: [new Path2D("M8 3l4 8 5-5 5 15H2z")],
-  Other: [new Path2D("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z")],
-};
 
 function drawTypeIcon(ctx: CanvasRenderingContext2D, type: string, x: number, y: number, size: number, color: string) {
-  const paths = TYPE_ICONS[type] ?? TYPE_ICONS.Other;
+  const paths = iconPaths(type);
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(size / 24, size / 24);
@@ -281,7 +174,7 @@ function geometryFor(innerWidth: number, hasSideboard: boolean): Geometry {
  *  strips of the cards above stay visible and the last card is shown in full. */
 function drawPile(ctx: CanvasRenderingContext2D, pile: Pile, x: number, y: number, geo: Geometry) {
   let slot = 0;
-  for (const { stack, copies } of pile.entries) {
+  for (const { item: stack, copies } of pile.entries) {
     for (let copy = 0; copy < copies; copy++) {
       drawCard(ctx, stack, x, y + slot * geo.strip, geo.cardWidth, geo.cardHeight);
       slot++;
@@ -313,7 +206,7 @@ function labelWidth(ctx: CanvasRenderingContext2D, title: string, total: number)
 
 /** Main deck: piles in a fixed-column grid. Returns the section height and a function that paints it. */
 function layoutMainDeck(ctx: CanvasRenderingContext2D, total: number, stacks: Stack[], x: number, y: number, geo: Geometry, rowGap = GAP * 1.2) {
-  const piles = buildPiles(stacks);
+  const piles = buildPiles(stacks, stack => stack.card.quantity);
   const rows: Pile[][] = [];
   for (let i = 0; i < piles.length; i += geo.columns) rows.push(piles.slice(i, i + geo.columns));
   const rowHeights = rows.map(row => geo.cardHeight + (Math.max(...row.map(pile => pile.total)) - 1) * geo.strip);
@@ -359,7 +252,7 @@ function layoutSideboard(ctx: CanvasRenderingContext2D, total: number, stacks: S
 }
 
 /** Footer bar: how many cards of each type the main deck has (symbol + count). */
-const FOOTER_TYPE_ORDER = ["Creature", "Instant", "Sorcery", "Artifact", "Enchantment", "Planeswalker", "Battle", "Land", "Other"];
+const FOOTER_TYPE_ORDER = TYPE_BAR_ORDER;
 const FOOTER_BAR_HEIGHT = 112;
 
 function typeCounts(cards: DeckImageCard[]) {

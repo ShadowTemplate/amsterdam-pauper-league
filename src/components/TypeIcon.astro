@@ -1,0 +1,29 @@
+---
+// A card type symbol (sword for creatures, bolt for instants, ...), the same
+// outlines the downloadable deck image draws. Decorative: the type name is
+// always written next to it.
+import { TYPE_ICON_PATHS } from "@/lib/type-icons";
+
+interface Props {
+  type: string;
+  class?: string;
+}
+
+const { type, class: className } = Astro.props;
+const paths = TYPE_ICON_PATHS[type] ?? TYPE_ICON_PATHS.Other;
+---
+
+<svg
+  class={className}
+  viewBox="0 0 24 24"
+  width="1em"
+  height="1em"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  aria-hidden="true"
+>
+  {paths.map((d) => <path d={d} />)}
+</svg>

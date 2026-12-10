@@ -102,7 +102,7 @@ export function findDeckByEventAndPilot(eventSlug: string, pilotName: string, ar
 
 // Mirrors normalize_slug() in scripts/utils.py (underscore slugs) - must match
 // so a deck's archetype name resolves to the same slug ARCHETYPES.slug uses.
-function toArchetypeSlug(name: string): string {
+export function toArchetypeSlug(name: string): string {
   return name
     .toLowerCase()
     .replace(/[^a-z0-9\s-]/g, '')

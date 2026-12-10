@@ -1,12 +1,17 @@
 ---
 import Layout from "@/layouts/Layout.astro";
 import CardName from "@/components/CardName.astro";
-import CardImageTile from "@/components/CardImageTile.astro";
 import { getDeck, getStaticDeckPaths } from "@/lib/decks";
 import { PLAYERS, getEvent, getEventDetail } from "@/lib/data-layer";
 import { CARD_IMAGES } from "@/lib/data/card-images";
 import { formatDate } from "@/lib/utils";
 import { groupCardsByType } from "@/lib/card-types";
+import { buildPiles, type Pile } from "@/lib/deck-piles";
+import { TYPE_BAR_ORDER } from "@/lib/type-icons";
+import TypeIcon from "@/components/TypeIcon.astro";
+import PileCard from "@/components/PileCard.astro";
+import aplIconSvg from "../../../public/brand/apl-icon.svg?raw";
+import aplLogotypeSvg from "../../../public/brand/apl-logotype.svg?raw";
 
 export function getStaticPaths() {
   return getStaticDeckPaths();
@@ -66,52 +71,111 @@ const imageData = {
   sideboard: sideboardGroups.flatMap((group) => toImageCards(group.cards, group.type)),
 };
 const imageFileName = deckFileName.replace(/\.txt$/, ".png");
+
+// ── Visual view: the same piles as the downloadable image ──────────────────
+// "Grouped" orders the cards by type before piling them (as the image does),
+// "Ungrouped" keeps the order of the submitted list.
+type DeckCard = (typeof deck.mainDeck)[number];
+const qty = (card: DeckCard) => card.quantity;
+const byType = (groups: typeof mainDeckGroups) => groups.flatMap((group) => group.cards);
+const orders = {
+  grouped: { main: byType(mainDeckGroups), side: byType(sideboardGroups) },
+  ungrouped: { main: deck.mainDeck, side: deck.sideboard },
+};
+
+// Sizes below are in card widths. A card is 936/672 as tall as it is wide;
+// in a pile each card above the last shows a strip of its title bar.
+const CARD_H = 936 / 672;
+const STRIP = 0.13;
+const ROW_GAP = 0.14;
+const COLUMNS = 5;
+
+function mainHeight(piles: Pile<DeckCard>[]) {
+  let height = 0;
+  for (let i = 0; i < piles.length; i += COLUMNS) {
+    const row = piles.slice(i, i + COLUMNS);
+    height += CARD_H + (Math.max(...row.map((pile) => pile.total)) - 1) * STRIP;
+  }
+  return height + Math.max(0, Math.ceil(piles.length / COLUMNS) - 1) * ROW_GAP;
+}
+
+function visual(order: { main: DeckCard[]; side: DeckCard[] }) {
+  const mainPiles = buildPiles(order.main, qty);
+  const sidePiles = buildPiles(order.side, qty);
+  // Sideboard column next to the main deck: every copy is its own card,
+  // alternating left / right, spread to match the main deck's height.
+  const sideCards = order.side.flatMap((card) =>
+    Array.from({ length: card.quantity }, (_, i) => ({ card, first: i === 0 }))
+  );
+  const n = sideCards.length;
+  const step = n > 1 ? Math.min(0.55, Math.max(STRIP, (mainHeight(mainPiles) - CARD_H) / (n - 1))) : 0;
+  return { mainPiles, sidePiles, sideCards, sideOverlap: (step - CARD_H).toFixed(4) };
+}
+
+const visualViews = [
+  { key: "grouped", ...visual(orders.grouped) },
+  { key: "ungrouped", ...visual(orders.ungrouped) },
+];
+
+const typeCounts = TYPE_BAR_ORDER.flatMap((type) => {
+  const group = mainDeckGroups.find((g) => g.type === type);
+  return group ? [{ type, count: group.count }] : [];
+});
+const eventDateLong = event
+  ? new Date(`${event.date}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })
+  : "";
 ---
 
 <Layout title={title}>
-  <div class="container mx-auto max-w-screen-lg px-4 py-8">
-    <!-- Breadcrumb -->
-    <nav class="text-sm text-muted-foreground mb-4">
-      <a href="/decks" class="hover:underline underline-offset-4">
-        Decks
-      </a>
-      <span class="mx-2">›</span>
-      {event && (
-        <>
-          <a href={`/events/${event.slug}`} class="hover:underline underline-offset-4">
-            {event.name}
-          </a>
-          <span class="mx-2">›</span>
-        </>
-      )}
-      {deck.archetype}
-    </nav>
+  <main class="deck-sheet">
+    <div class="mx-auto w-full max-w-screen-xl px-4 pb-14 pt-6 sm:px-8">
+      <!-- Breadcrumb -->
+      <nav class="mb-4 text-sm text-muted-foreground" aria-label="Breadcrumb">
+        <a href="/decks" class="underline-offset-4 hover:underline">Decks</a>
+        <span class="mx-2" aria-hidden="true">›</span>
+        {event && (
+          <>
+            <a href={`/events/${event.slug}`} class="underline-offset-4 hover:underline">{event.name}</a>
+            <span class="mx-2" aria-hidden="true">›</span>
+          </>
+        )}
+        <span aria-current="page">{deck.archetype}</span>
+      </nav>
 
-    <!-- Deck Header -->
-    <div class="mb-8">
-      <h1 class="text-3xl font-bold mb-2">{deck.archetype}</h1>
-      <p class="text-muted-foreground mb-4">
-        Piloted by {
-          player ? (
-            <a href={`/players/${player.slug}`} class="text-foreground font-semibold hover:underline underline-offset-4">
-              {deck.pilotName}
+      <!-- Poster header, as on the downloadable image: archetype, then pilot
+           and result chips, then the event; the APL marks on the right -->
+      <header class="mb-6 flex items-start justify-between gap-6">
+        <div class="min-w-0">
+          <h1 class="deck-title heading-display">{deck.archetype}</h1>
+          <div class="mt-4 flex flex-wrap items-stretch gap-2.5">
+            {player ? (
+              <a href={`/players/${player.slug}`} class="deck-chip deck-chip--pilot">{deck.pilotName}</a>
+            ) : (
+              <span class="deck-chip deck-chip--pilot">{deck.pilotName}</span>
+            )}
+            {resultText && (
+              <span class="deck-chip deck-chip--result" title={fieldSize ? `Finished ${standing?.position} of ${fieldSize}` : undefined}>{resultText}</span>
+            )}
+          </div>
+          {event && (
+            <a href={`/events/${event.slug}`} class="deck-chip deck-chip--event mt-2.5">
+              <span>{event.name}</span>
+              <span class="font-normal">{eventDateLong} @ {event.venue}</span>
             </a>
-          ) : (
-            <span class="text-foreground font-semibold">{deck.pilotName}</span>
-          )
-        }
-      </p>
-      {event && (
-        <p class="text-sm text-muted-foreground mb-4">
-          {formatDate(event.date)} @ {event.venue}
-        </p>
-      )}
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="text-sm font-medium text-muted-foreground">View:</span>
-        <div class="deck-view-toggle inline-flex rounded-lg border border-border p-0.5 text-sm" role="group" aria-label="Deck list view">
+          )}
+        </div>
+        <div class="deck-logos hidden shrink-0 sm:flex" aria-hidden="true">
+          <span set:html={aplIconSvg} />
+          <span set:html={aplLogotypeSvg} />
+        </div>
+      </header>
+
+      <div class="deck-toolbar flex flex-wrap items-center gap-2">
+        <span class="sr-only">View:</span>
+        <div class="deck-view-toggle deck-seg inline-flex rounded-full p-1 text-sm" role="group" aria-label="Deck list view">
           <button
             type="button"
-            class="deck-view-btn rounded-md px-3 py-1 transition-colors"
+            class="deck-view-btn rounded-full px-3.5 py-1 transition-colors"
             data-view="text"
             aria-pressed="true"
           >
@@ -119,17 +183,17 @@ const imageFileName = deckFileName.replace(/\.txt$/, ".png");
           </button>
           <button
             type="button"
-            class="deck-view-btn rounded-md px-3 py-1 transition-colors"
+            class="deck-view-btn rounded-full px-3.5 py-1 transition-colors"
             data-view="visual"
             aria-pressed="false"
           >
             Visual
           </button>
         </div>
-        <div class="deck-group-toggle inline-flex rounded-lg border border-border p-0.5 text-sm" role="group" aria-label="Deck list grouping">
+        <div class="deck-group-toggle deck-seg inline-flex rounded-full p-1 text-sm" role="group" aria-label="Deck list grouping">
           <button
             type="button"
-            class="deck-group-btn rounded-md px-3 py-1 transition-colors"
+            class="deck-group-btn rounded-full px-3.5 py-1 transition-colors"
             data-group="grouped"
             aria-pressed="true"
           >
@@ -137,18 +201,18 @@ const imageFileName = deckFileName.replace(/\.txt$/, ".png");
           </button>
           <button
             type="button"
-            class="deck-group-btn rounded-md px-3 py-1 transition-colors"
+            class="deck-group-btn rounded-full px-3.5 py-1 transition-colors"
             data-group="ungrouped"
             aria-pressed="false"
           >
             Ungrouped
           </button>
         </div>
-        <span class="ml-2 text-sm font-medium text-muted-foreground">Export:</span>
+        <span class="sr-only">Export:</span>
         <div class="relative inline-block">
           <button
             type="button"
-            class="deck-download-toggle inline-flex items-center gap-1.5 text-sm border border-border rounded-lg px-3 py-1.5 hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
+            class="deck-download-toggle deck-action inline-flex items-center gap-1.5 text-sm rounded-full px-3.5 py-2 transition-colors"
             aria-haspopup="true"
             aria-expanded="false"
           >
@@ -213,7 +277,7 @@ const imageFileName = deckFileName.replace(/\.txt$/, ".png");
         <div class="relative inline-block">
           <button
             type="button"
-            class="deck-copy-toggle inline-flex items-center gap-1.5 text-sm border border-border rounded-lg px-3 py-1.5 hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
+            class="deck-copy-toggle deck-action inline-flex items-center gap-1.5 text-sm rounded-full px-3.5 py-2 transition-colors"
             aria-haspopup="true"
             aria-expanded="false"
           >
@@ -231,7 +295,7 @@ const imageFileName = deckFileName.replace(/\.txt$/, ".png");
               <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
               <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
             </svg>
-            <span class="deck-copy-toggle-label">Copy to Clipboard</span>
+            <span class="deck-copy-toggle-label">Copy</span>
             <svg
               class="deck-copy-chevron transition-transform"
               xmlns="http://www.w3.org/2000/svg"
@@ -268,7 +332,7 @@ const imageFileName = deckFileName.replace(/\.txt$/, ".png");
           href={buyDeckUrl}
           target="_blank"
           rel="noopener"
-          class="inline-flex items-center gap-1.5 text-sm border border-border rounded-lg px-3 py-1.5 hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
+          class="deck-action inline-flex items-center gap-1.5 text-sm rounded-full px-3.5 py-2 transition-colors"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -285,149 +349,134 @@ const imageFileName = deckFileName.replace(/\.txt$/, ".png");
             <circle cx="20" cy="21" r="1" />
             <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
           </svg>
-          Buy Deck
+          Buy deck
         </a>
       </div>
-    </div>
 
-    <!-- Deck Lists Grid: Text view -->
-    <div class="deck-view-panel grid grid-cols-1 lg:grid-cols-2 gap-8" data-view-panel="text">
-      <!-- Main Deck -->
-      <section>
-        <h2 class="text-xl font-semibold mb-4">Main Deck ({mainDeckTotal} cards)</h2>
-        <div class="w-full overflow-x-auto">
-          <div class="deck-group-panel space-y-4" data-group-panel="grouped">
-            {mainDeckGroups.map((group) => (
-              <div>
-                <h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-1">
-                  {pluralizeType(group.type)} ({group.count})
-                </h3>
-                <table class="w-full text-sm border-collapse">
-                  <tbody>
-                    {group.cards.map((card) => (
-                      <tr class="hover:bg-muted/50">
-                        <td class="py-1 font-mono font-medium w-6">{card.quantity}</td>
-                        <td><CardName name={card.name} /></td>
-                      </tr>
+      <!-- The deck, on a navy panel -->
+      <div class="deck-panel mt-5">
+        <!-- Visual view: piles of cards, sideboard in a zig-zag column -->
+        <div class="deck-view-panel" data-view-panel="visual">
+          {visualViews.map((view) => (
+            <div class="deck-group-panel" data-group-panel={view.key} hidden={view.key !== "grouped"}>
+              <div class="deck-visual">
+                <section class="deck-main" aria-label={`Main deck, ${mainDeckTotal} cards`}>
+                  <h2 class="deck-label mb-4">Main deck <span>{mainDeckTotal}</span></h2>
+                  <div class="pile-grid">
+                    {view.mainPiles.map((pile) => (
+                      <div class="pile">
+                        {pile.entries.flatMap((entry) =>
+                          Array.from({ length: entry.copies }, (_, i) => (
+                            <PileCard name={entry.item.name} copies={entry.copies} first={i === 0} />
+                          ))
+                        )}
+                      </div>
                     ))}
-                  </tbody>
-                </table>
-              </div>
-            ))}
-          </div>
-          <div class="deck-group-panel" data-group-panel="ungrouped" hidden>
-            <table class="w-full text-sm border-collapse">
-              <tbody>
-                {deck.mainDeck.map((card) => (
-                  <tr class="hover:bg-muted/50">
-                    <td class="py-1 font-mono font-medium w-6">{card.quantity}</td>
-                    <td><CardName name={card.name} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
+                  </div>
+                </section>
 
-      <!-- Sideboard -->
-      {deck.sideboard.length > 0 && (
-        <section>
-          <h2 class="text-xl font-semibold mb-4">Sideboard ({sideboardTotal} cards)</h2>
-          <div class="w-full overflow-x-auto">
-            <div class="deck-group-panel space-y-4" data-group-panel="grouped">
-              {sideboardGroups.map((group) => (
-                <div>
-                  <h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-1">
-                    {pluralizeType(group.type)} ({group.count})
-                  </h3>
-                  <table class="w-full text-sm border-collapse">
-                    <tbody>
-                      {group.cards.map((card) => (
-                        <tr class="hover:bg-muted/50">
-                          <td class="py-1 font-mono font-medium w-6">{card.quantity}</td>
-                          <td><CardName name={card.name} /></td>
-                        </tr>
+                {view.sideCards.length > 0 && (
+                  <section class="deck-side" aria-label={`Sideboard, ${sideboardTotal} cards`}>
+                    <!-- wide screens: label up the side, cards zig-zagging down -->
+                    <h2 class="deck-label deck-label--vertical">Sideboard <span>{sideboardTotal}</span></h2>
+                    <div class="side-column" style={`--side-overlap: ${view.sideOverlap}`}>
+                      {view.sideCards.map(({ card, first }, i) => (
+                        <PileCard
+                          name={card.name}
+                          copies={card.quantity}
+                          first={first}
+                          style={i % 2 ? "margin-left: calc(var(--card-w) * 0.42)" : undefined}
+                        />
                       ))}
-                    </tbody>
-                  </table>
-                </div>
-              ))}
-            </div>
-            <div class="deck-group-panel" data-group-panel="ungrouped" hidden>
-              <table class="w-full text-sm border-collapse">
-                <tbody>
-                  {deck.sideboard.map((card) => (
-                    <tr class="hover:bg-muted/50">
-                      <td class="py-1 font-mono font-medium w-6">{card.quantity}</td>
-                      <td><CardName name={card.name} /></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </section>
-      )}
-    </div>
-
-    <!-- Deck Lists Grid: Visual view -->
-    <div class="deck-view-panel space-y-8" data-view-panel="visual" hidden>
-      <!-- Main Deck -->
-      <section>
-        <h2 class="text-xl font-semibold mb-4">Main Deck ({mainDeckTotal} cards)</h2>
-        <div class="deck-group-panel space-y-6" data-group-panel="grouped">
-          {mainDeckGroups.map((group) => (
-            <div>
-              <h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">
-                {pluralizeType(group.type)} ({group.count})
-              </h3>
-              <div class="grid gap-3" style="grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));">
-                {group.cards.map((card) => (
-                  <CardImageTile name={card.name} quantity={card.quantity} />
-                ))}
+                    </div>
+                    <!-- small screens: the sideboard in piles under the main deck -->
+                    <h2 class="deck-label deck-label--stacked mb-4">Sideboard <span>{sideboardTotal}</span></h2>
+                    <div class="pile-grid side-piles">
+                      {view.sidePiles.map((pile) => (
+                        <div class="pile">
+                          {pile.entries.flatMap((entry) =>
+                            Array.from({ length: entry.copies }, (_, i) => (
+                              <PileCard name={entry.item.name} copies={entry.copies} first={i === 0} />
+                            ))
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                )}
               </div>
             </div>
           ))}
         </div>
-        <div class="deck-group-panel" data-group-panel="ungrouped" hidden>
-          <div class="grid gap-3" style="grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));">
-            {deck.mainDeck.map((card) => (
-              <CardImageTile name={card.name} quantity={card.quantity} />
-            ))}
-          </div>
-        </div>
-      </section>
 
-      <!-- Sideboard -->
-      {deck.sideboard.length > 0 && (
-        <section>
-          <h2 class="text-xl font-semibold mb-4">Sideboard ({sideboardTotal} cards)</h2>
-          <div class="deck-group-panel space-y-6" data-group-panel="grouped">
-            {sideboardGroups.map((group) => (
-              <div>
-                <h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">
-                  {pluralizeType(group.type)} ({group.count})
-                </h3>
-                <div class="grid gap-3" style="grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));">
-                  {group.cards.map((card) => (
-                    <CardImageTile name={card.name} quantity={card.quantity} />
-                  ))}
-                </div>
+        <!-- Text view -->
+        <div class="deck-view-panel grid grid-cols-1 gap-10 md:grid-cols-2" data-view-panel="text" hidden>
+          <section>
+              <h2 class="deck-label mb-4">Main deck <span>{mainDeckTotal}</span></h2>
+              <div class="deck-group-panel space-y-5" data-group-panel="grouped">
+                {mainDeckGroups.map((group) => (
+                  <div>
+                    <h3 class="mb-1.5 flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+                      <TypeIcon type={group.type} class="text-base" />
+                      {pluralizeType(group.type)} <span class="tabular-nums">{group.count}</span>
+                    </h3>
+                    <ul class="space-y-0.5">
+                    {group.cards.map((card) => (
+                      <li class="flex gap-3"><span class="w-5 shrink-0 text-right tabular-nums text-[var(--apl-purple)]">{card.quantity}</span><CardName name={card.name} /></li>
+                    ))}
+                  </ul>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-          <div class="deck-group-panel" data-group-panel="ungrouped" hidden>
-            <div class="grid gap-3" style="grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));">
-              {deck.sideboard.map((card) => (
-                <CardImageTile name={card.name} quantity={card.quantity} />
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
+              <div class="deck-group-panel" data-group-panel="ungrouped" hidden>
+                <ul class="space-y-0.5">
+                    {deck.mainDeck.map((card) => (
+                      <li class="flex gap-3"><span class="w-5 shrink-0 text-right tabular-nums text-[var(--apl-purple)]">{card.quantity}</span><CardName name={card.name} /></li>
+                    ))}
+                  </ul>
+              </div>
+            </section>
+          {deck.sideboard.length > 0 && (
+            <section>
+              <h2 class="deck-label mb-4">Sideboard <span>{sideboardTotal}</span></h2>
+              <div class="deck-group-panel space-y-5" data-group-panel="grouped">
+                {sideboardGroups.map((group) => (
+                  <div>
+                    <h3 class="mb-1.5 flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+                      <TypeIcon type={group.type} class="text-base" />
+                      {pluralizeType(group.type)} <span class="tabular-nums">{group.count}</span>
+                    </h3>
+                    <ul class="space-y-0.5">
+                    {group.cards.map((card) => (
+                      <li class="flex gap-3"><span class="w-5 shrink-0 text-right tabular-nums text-[var(--apl-purple)]">{card.quantity}</span><CardName name={card.name} /></li>
+                    ))}
+                  </ul>
+                  </div>
+                ))}
+              </div>
+              <div class="deck-group-panel" data-group-panel="ungrouped" hidden>
+                <ul class="space-y-0.5">
+                    {deck.sideboard.map((card) => (
+                      <li class="flex gap-3"><span class="w-5 shrink-0 text-right tabular-nums text-[var(--apl-purple)]">{card.quantity}</span><CardName name={card.name} /></li>
+                    ))}
+                  </ul>
+              </div>
+            </section>
+          )}
+        </div>
+      </div>
+
+      <!-- Main deck by card type -->
+      <ul class="deck-typebar mt-4" aria-label="Main deck by card type">
+        {typeCounts.map(({ type, count }) => (
+          <li class="flex items-center gap-2">
+            <TypeIcon type={type} class="text-lg" />
+            <span>{type} <span class="tabular-nums">{count}</span></span>
+          </li>
+        ))}
+      </ul>
     </div>
-  </div>
+  </main>
 </Layout>
 
 <style>
@@ -443,6 +492,235 @@ const imageFileName = deckFileName.replace(/\.txt$/, ".png");
 
   .deck-toggle-flash {
     animation: deck-toggle-flash 1.6s ease-out;
+  }
+
+  /* ── The sheet: navy like the rest of the site. Colours on it follow the
+     brand book's combos for navy: purple and orange for type (light only
+     for running text), never yellow type on navy. ──────────────────────── */
+  .deck-sheet {
+    flex: 1;
+    background: var(--apl-navy);
+    color: var(--apl-light);
+  }
+
+  .deck-title {
+    font-size: clamp(3.25rem, 11vw, 8.5rem);
+    line-height: 0.85;
+    color: var(--apl-purple);
+    overflow-wrap: anywhere;
+  }
+
+  .deck-logos {
+    flex-direction: column;
+    align-items: center;
+    gap: 0.9rem;
+    width: clamp(5.5rem, 10vw, 8.5rem);
+    color: var(--apl-orange);
+  }
+  .deck-logos :global(svg) {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  /* chips: pilot (navy on orange), result (orange outline), event (navy on
+     yellow); all brand-book combos */
+  .deck-chip {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0.9em;
+    border-radius: 0.6em;
+    font-family: var(--font-display);
+    font-weight: 600;
+    line-height: 1.1;
+  }
+  .deck-chip--pilot {
+    padding: 0.3em 0.55em 0.25em;
+    background: var(--apl-orange);
+    color: var(--apl-navy);
+    font-size: clamp(1.6rem, 4vw, 2.6rem);
+  }
+  .deck-chip--result {
+    align-items: center;
+    padding: 0.3em 0.7em;
+    background: transparent;
+    box-shadow: inset 0 0 0 2px var(--apl-orange);
+    color: var(--apl-orange);
+    font-size: clamp(1.1rem, 2.4vw, 1.6rem);
+    font-variant-numeric: tabular-nums;
+  }
+  .deck-chip--event {
+    padding: 0.55em 0.9em 0.5em;
+    background: var(--apl-yellow);
+    color: var(--apl-navy);
+    font-size: clamp(0.95rem, 1.8vw, 1.2rem);
+  }
+  a.deck-chip:hover {
+    box-shadow: inset 0 0 0 3px var(--apl-navy);
+  }
+
+  /* toolbar: raised navy pills with a hairline; the yellow marks what is
+     selected */
+  .deck-seg,
+  .deck-toolbar :global(.deck-action) {
+    background: var(--apl-navy-raised);
+    box-shadow: inset 0 0 0 1px var(--border);
+    color: var(--apl-light);
+  }
+  .deck-toolbar :global(.deck-view-btn[aria-pressed="false"]:hover),
+  .deck-toolbar :global(.deck-group-btn[aria-pressed="false"]:hover),
+  .deck-toolbar :global(.deck-action:hover) {
+    color: var(--apl-yellow);
+  }
+
+  /* ── The panel with the cards: raised navy, set off by a purple edge ── */
+  .deck-panel {
+    container-type: inline-size;
+    border-radius: clamp(1.25rem, 3vw, 2.25rem);
+    background: var(--apl-navy-raised);
+    box-shadow: inset 0 0 0 2px var(--apl-purple);
+    color: var(--apl-light);
+    padding: clamp(1rem, 3vw, 2rem);
+  }
+
+  /* "MAIN DECK 60": title in orange, count in purple */
+  .deck-label {
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--apl-orange);
+  }
+  .deck-label > span {
+    margin-left: 0.6em;
+    color: var(--apl-purple);
+  }
+
+  /* One card width for the whole panel: 3 piles a row on small screens,
+     5 piles plus the sideboard column on wide ones. */
+  .deck-visual {
+    --gap: 0.9rem;
+    --card-w: calc((100cqi - 2 * var(--gap)) / 3);
+  }
+  @container (min-width: 720px) {
+    .deck-visual {
+      --side-label: 2.25rem;
+      --card-w: calc((100cqi - 4 * var(--gap) - 2.5rem - var(--side-label)) / 6.42);
+      display: flex;
+      gap: 2.5rem;
+      align-items: flex-start;
+    }
+  }
+
+  .pile-grid {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    column-gap: var(--gap);
+    row-gap: calc(var(--card-w) * 0.14);
+  }
+  @container (min-width: 720px) {
+    .deck-main .pile-grid {
+      width: calc(5 * var(--card-w) + 4 * var(--gap));
+    }
+  }
+
+  .pile {
+    width: var(--card-w);
+  }
+
+  /* each card after the first in a pile slides up, leaving the one above
+     showing its title bar */
+  :global(.pile-card) {
+    position: relative;
+    width: var(--card-w);
+    aspect-ratio: 672 / 936;
+    border-radius: 4.75% / 3.4%;
+    overflow: hidden;
+    background: var(--apl-navy); /* while the image loads */
+    box-shadow: 0 0 0 1.5px var(--apl-navy-raised);
+  }
+  .pile > :global(.pile-card + .pile-card) {
+    margin-top: calc(var(--card-w) * (0.13 - 936 / 672));
+  }
+  :global(.pile-card img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  :global(.pile-card-placeholder) {
+    display: block;
+    padding: 0.5rem;
+    color: var(--apl-light);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+  :global(.pile-card[data-card-front]) {
+    cursor: zoom-in;
+  }
+  :global(.pile-card[data-card-front]:hover),
+  :global(.pile-card[data-card-front]:focus-visible) {
+    z-index: 1;
+    outline: 3px solid var(--apl-yellow);
+    outline-offset: -3px;
+  }
+
+  /* sideboard: zig-zag column on wide screens, piles below on small ones */
+  .deck-label--vertical,
+  .side-column {
+    display: none;
+  }
+  .deck-side {
+    margin-top: 2rem;
+  }
+  @container (min-width: 720px) {
+    .deck-side {
+      display: flex;
+      gap: var(--gap);
+      margin-top: 0;
+      padding-top: 2.5rem; /* level with the main deck's cards, under its label */
+    }
+    .deck-label--vertical {
+      display: block;
+      width: var(--side-label);
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      align-self: center;
+      white-space: nowrap;
+    }
+    .side-column {
+      display: block;
+      width: calc(var(--card-w) * 1.42);
+    }
+    .side-column > :global(.pile-card + .pile-card) {
+      margin-top: calc(var(--card-w) * var(--side-overlap));
+    }
+    .deck-label--stacked,
+    .side-piles {
+      display: none;
+    }
+  }
+
+  /* footer bar: main deck by card type */
+  .deck-typebar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+    border-radius: 999px;
+    background: var(--apl-navy-raised);
+    box-shadow: inset 0 0 0 1px var(--border);
+    color: var(--apl-light);
+    padding: 0.9rem clamp(1.25rem, 4vw, 2.5rem);
+    font-weight: 700;
+  }
+  @media (max-width: 639px) {
+    .deck-typebar {
+      justify-content: flex-start;
+      border-radius: 1.25rem;
+    }
   }
 </style>
 
@@ -643,7 +921,7 @@ const imageFileName = deckFileName.replace(/\.txt$/, ".png");
     btn.addEventListener("click", () => setView(btn.dataset.view ?? "text"));
   });
 
-  setView(localStorage.getItem(VIEW_STORAGE_KEY) ?? "text");
+  setView(localStorage.getItem(VIEW_STORAGE_KEY) ?? "visual");
 
   const GROUP_STORAGE_KEY = "deckListGrouping";
   const groupButtons = document.querySelectorAll<HTMLButtonElement>(".deck-group-btn");

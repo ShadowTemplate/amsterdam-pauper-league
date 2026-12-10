@@ -3,9 +3,10 @@ import Layout from "@/layouts/Layout.astro";
 import CardName from "@/components/CardName.astro";
 import BurstBackground from "@/components/BurstBackground.astro";
 import BlockScroll from "@/components/BlockScroll.astro";
-import { PLAYERS, getPlayerDetail } from "@/lib/data-layer";
+import { PLAYERS, PLAYER_DETAILS, getPlayerDetail } from "@/lib/data-layer";
 import { findDeckByEventAndPilot } from "@/lib/decks";
-import { formatDate } from "@/lib/utils";
+import { formatDate, formatPercent, ordinal } from "@/lib/utils";
+import { roundsOf, winRateOf } from "@/lib/player-stats";
 import ManaIcons from "@/components/ManaIcons.astro";
 
 export function getStaticPaths() {
@@ -21,6 +22,26 @@ if (!player) {
 
 const detail = getPlayerDetail(slug);
 const title = `${player.name} – Amsterdam Pauper League`;
+
+// Byes count as wins: the record reads wins-losses-draws, and the win rate is
+// wins (byes included) over every round played (src/lib/player-stats.ts).
+const MIN_MATCHES = 10; // players with fewer rounds are left out of the percentile
+
+const stats = detail?.stats;
+const wins = stats ? stats.wins + stats.byes : 0;
+const rounds = stats ? roundsOf(stats) : 0;
+const winRate = stats && rounds > 0 ? winRateOf(stats) : null;
+
+// where the player's win rate sits among everyone with MIN_MATCHES rounds:
+// "top 12%" means only 12% of them (this player included) do as well or better
+const pool = Object.values(PLAYER_DETAILS)
+  .map((d) => d.stats)
+  .filter((s) => roundsOf(s) >= MIN_MATCHES)
+  .map(winRateOf);
+const topPercent =
+  winRate !== null && rounds >= MIN_MATCHES && pool.length > 0
+    ? Math.max(1, Math.ceil(((pool.filter((rate) => rate > winRate).length + 1) / pool.length) * 100))
+    : null;
 
 const playerSlugByName = Object.fromEntries(PLAYERS.map((p) => [p.name.toLowerCase(), p.slug]));
 ---
@@ -39,26 +60,39 @@ const playerSlugByName = Object.fromEntries(PLAYERS.map((p) => [p.name.toLowerCa
             <a href="/players" class="hover:underline underline-offset-4">Players</a>
             <span class="mx-2">›</span>{player.name}
           </nav>
-          <h1 class="heading-display text-5xl sm:text-6xl mb-2">{player.name}</h1>
-          <p class="text-muted-foreground">Tournament results and statistics</p>
+          <h1 class="heading-display text-5xl sm:text-6xl">{player.name}</h1>
         </div>
 
         {detail ? (
           <>
-            <!-- Stats -->
-            <div class="grid w-full grid-cols-2 gap-4 sm:grid-cols-4">
-              {[
-                [detail.stats.wins, "wins"],
-                [detail.stats.losses, "losses"],
-                [detail.stats.draws, "draws"],
-                [detail.stats.byes, "byes"],
-              ].map(([value, label]) => (
-                <div class="stat-card">
-                  <div class="heading-display text-4xl sm:text-5xl">{value}</div>
-                  <div class="text-sm text-muted-foreground">{label}</div>
-                </div>
-              ))}
+            <!-- Record, written the way players say it: wins-losses-draws
+                 (byes counted as wins) -->
+            <div>
+              <p class="scoreline text-7xl sm:text-8xl" aria-label={`${wins} wins, ${detail.stats.losses} losses, ${detail.stats.draws} draws`}>
+                <span>{wins}</span><span class="scoreline-sep">-</span><span>{detail.stats.losses}</span><span class="scoreline-sep">-</span><span>{detail.stats.draws}</span>
+              </p>
+              <span class="scoreline-caption">wins, losses, draws</span>
             </div>
+
+            <!-- Win rate, and where it ranks among the league's players -->
+            {winRate !== null && (
+              <div class="flex flex-wrap items-start justify-center gap-x-12 gap-y-5">
+                <div>
+                  <p class="scoreline text-5xl sm:text-6xl" aria-label={`${Math.round(winRate * 100)}% win rate`}>
+                    <span>{Math.round(winRate * 100)}<span class="scoreline-sep">%</span></span>
+                  </p>
+                  <span class="scoreline-caption">win rate, {rounds} rounds</span>
+                </div>
+                {topPercent !== null && (
+                  <div>
+                    <p class="scoreline text-5xl sm:text-6xl" aria-label={`Top ${topPercent}% of players by win rate`}>
+                      <span><span class="scoreline-word">top</span>{topPercent}<span class="scoreline-sep">%</span></span>
+                    </p>
+                    <span class="scoreline-caption">of {pool.length} players by win rate</span>
+                  </div>
+                )}
+              </div>
+            )}
 
             <!-- Rival -->
             {detail.rival && (
@@ -70,7 +104,7 @@ const playerSlugByName = Object.fromEntries(PLAYERS.map((p) => [p.name.toLowerCa
                   </a>
                 </h2>
                 <p class="text-sm text-muted-foreground">
-                  {detail.rival.gamesPlayed} games &bull; {detail.rival.winRate} win rate ({detail.rival.wins}-{detail.rival.losses}-{detail.rival.draws})
+                  {detail.rival.gamesPlayed} games, {formatPercent(detail.rival.winRate)} win rate <span class="whitespace-nowrap">({detail.rival.wins}-{detail.rival.losses}-{detail.rival.draws})</span>
                 </p>
               </div>
             )}
@@ -85,7 +119,7 @@ const playerSlugByName = Object.fromEntries(PLAYERS.map((p) => [p.name.toLowerCa
                   </a>
                 </h2>
                 <p class="text-sm text-muted-foreground">
-                  {detail.worstMatchup.losses} {detail.worstMatchup.losses === 1 ? "loss" : "losses"} in {detail.worstMatchup.matchesPlayed} {detail.worstMatchup.matchesPlayed === 1 ? "match" : "matches"} &bull; {detail.worstMatchup.winRate} win rate ({detail.worstMatchup.wins}-{detail.worstMatchup.losses}-{detail.worstMatchup.draws})
+                  {detail.worstMatchup.losses} {detail.worstMatchup.losses === 1 ? "loss" : "losses"} in {detail.worstMatchup.matchesPlayed} {detail.worstMatchup.matchesPlayed === 1 ? "match" : "matches"}, {formatPercent(detail.worstMatchup.winRate)} win rate <span class="whitespace-nowrap">({detail.worstMatchup.wins}-{detail.worstMatchup.losses}-{detail.worstMatchup.draws})</span>
                 </p>
               </div>
             )}
@@ -110,7 +144,7 @@ const playerSlugByName = Object.fromEntries(PLAYERS.map((p) => [p.name.toLowerCa
                 <p class="text-sm text-muted-foreground">
                   {detail.archetypes.map((archetype, i) => (
                     <>
-                      {i > 0 && <span class="mx-2">&bull;</span>}
+                      {i > 0 && ", "}
                       <a
                         href={`/archetypes/${archetype.slug}`}
                         class="hover:underline underline-offset-4 whitespace-nowrap"
@@ -129,7 +163,7 @@ const playerSlugByName = Object.fromEntries(PLAYERS.map((p) => [p.name.toLowerCa
                 <p class="text-sm text-muted-foreground">
                   {detail.petCards.map((card, i) => (
                     <>
-                      {i > 0 && <span class="mx-2">&bull;</span>}
+                      {i > 0 && ", "}
                       <span class="whitespace-nowrap">
                         <CardName name={card} />
                       </span>
@@ -158,8 +192,7 @@ const playerSlugByName = Object.fromEntries(PLAYERS.map((p) => [p.name.toLowerCa
                   </a>
                 </h3>
                 <p class="text-sm text-muted-foreground mb-3">
-                  {formatDate(result.eventSlug)} &bull;{" "}
-                  {result.position}th &bull;{" "}
+                  {formatDate(result.eventSlug)}. Finished {ordinal(result.position)} with{" "}
                   {deck ? (
                     <a
                       href={`/decks/${deck.id}`}
@@ -174,7 +207,7 @@ const playerSlugByName = Object.fromEntries(PLAYERS.map((p) => [p.name.toLowerCa
                     >
                       {result.deck}
                     </a>
-                  )}
+                  )}.
                   {deck && <ManaIcons deck={deck} />}
                 </p>
                 <div class="w-full overflow-x-auto">
@@ -242,12 +275,12 @@ const playerSlugByName = Object.fromEntries(PLAYERS.map((p) => [p.name.toLowerCa
 
 <style>
   .player-overview {
-    min-height: calc(100vh - 3.5rem - var(--banner-h, 0px));
-    min-height: calc(100dvh - 3.5rem - var(--banner-h, 0px));
+    min-height: calc(100vh - var(--header-h) - var(--banner-h, 0px));
+    min-height: calc(100dvh - var(--header-h) - var(--banner-h, 0px));
   }
 
   :global(html) {
-    scroll-padding-top: 3.5rem; /* blocks land clear of the sticky header */
+    scroll-padding-top: var(--header-h); /* blocks land clear of the sticky header */
   }
 
   @media (prefers-reduced-motion: no-preference) {

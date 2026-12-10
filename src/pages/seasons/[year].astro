@@ -26,7 +26,7 @@ const eventsForYear = EVENTS.filter((e) => e.date.startsWith(year)).sort(
 const { stats } = season;
 ---
 
-<Layout title="Tournaments – Amsterdam Pauper League">
+<Layout title={`Season ${currentYear} – Amsterdam Pauper League`}>
   <BurstBackground />
   <main>
     <!-- Season overview: one window high below the header. The title, year
@@ -55,16 +55,17 @@ const { stats } = season;
           </nav>
         </div>
 
-        <div class="grid grid-cols-2 gap-4">
-          <div class="stat-card">
-            <div class="heading-display text-5xl sm:text-6xl" data-count={stats.uniquePlayers}>{stats.uniquePlayers}</div>
-            <div class="text-sm text-muted-foreground">unique players</div>
-          </div>
-          <div class="stat-card">
-            <div class="heading-display text-5xl sm:text-6xl" data-count={stats.averagePlayers}>{stats.averagePlayers}</div>
-            <div class="text-sm text-muted-foreground">average players</div>
-          </div>
-        </div>
+        <!-- Turnout, as two big numbers in one sentence -->
+        <p class="flex flex-wrap items-end gap-x-8 gap-y-4">
+          <span>
+            <span class="heading-display block text-7xl sm:text-8xl" data-count={stats.uniquePlayers}>{stats.uniquePlayers}</span>
+            <span class="scoreline-caption">players this season</span>
+          </span>
+          <span>
+            <span class="heading-display block text-7xl sm:text-8xl" data-count={stats.averagePlayers}>{stats.averagePlayers}</span>
+            <span class="scoreline-caption">at an average leg</span>
+          </span>
+        </p>
 
         <!-- Legs played -->
         <div>
@@ -233,7 +234,7 @@ const { stats } = season;
                   <span class="flex items-center gap-2">
                     {currentYear === CURRENT_SEASON_YEAR && (
                       s.positionChange === undefined ? (
-                        <span class="text-[10px] font-bold tracking-wider text-yellow-600 dark:text-yellow-400 shrink-0" title="New player in the season">NEW</span>
+                        <span class="text-[10px] font-bold tracking-wider text-primary shrink-0" title="New player in the season">NEW</span>
                       ) : s.positionChange > 0 ? (
                         <svg class="h-4 w-4 text-green-600 dark:text-green-400 shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" title={`Up ${s.positionChange} since last leg`}>
                           <path d="m18 15-6-6-6 6" />
@@ -284,7 +285,7 @@ const { stats } = season;
       <div class="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
         {currentYear === CURRENT_SEASON_YEAR && (
           <span class="flex items-center gap-2">
-            <span class="text-[10px] font-bold tracking-wider text-yellow-600 dark:text-yellow-400">NEW</span>
+            <span class="text-[10px] font-bold tracking-wider text-primary">NEW</span>
             New player in the season
           </span>
         )}
@@ -321,8 +322,8 @@ const { stats } = season;
 
 <style>
   .season-overview {
-    min-height: calc(100vh - 3.5rem - var(--banner-h, 0px));
-    min-height: calc(100dvh - 3.5rem - var(--banner-h, 0px));
+    min-height: calc(100vh - var(--header-h) - var(--banner-h, 0px));
+    min-height: calc(100dvh - var(--header-h) - var(--banner-h, 0px));
   }
 
   /* segmented progress bars, filled in brand purple */
@@ -344,7 +345,7 @@ const { stats } = season;
   }
 
   :global(html) {
-    scroll-padding-top: 3.5rem; /* blocks land clear of the sticky header */
+    scroll-padding-top: var(--header-h); /* blocks land clear of the sticky header */
   }
 
   @media (prefers-reduced-motion: no-preference) {
