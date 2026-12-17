@@ -9,8 +9,8 @@
   },
   "2025": {
     "awards": [
-      { "playerSlug": "bram_deppenbroek", "champion": true, "flight": true, "bye": true },
-      { "playerSlug": "jan_rijnbeek", "flight": true, "bye": true }
+      { "playerSlug": "bram_deppenbroek", "flight": true, "bye": true },
+      { "playerSlug": "jan_rijnbeek", "champion": true, "flight": true, "bye": true }
     ],
     "status": "completed",
     "bestOfCap": null
