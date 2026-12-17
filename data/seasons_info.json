@@ -1,7 +1,7 @@
 {
   "2024": {
     "awards": [
-      { "playerSlug": "bram_deppenbroek", "flight": true, "bye": true },
+      { "playerSlug": "bram_deppenbroek", "champion": true, "flight": true, "bye": true },
       { "playerSlug": "nicolas_komanski", "flight": true, "bye": true }
     ],
     "status": "completed",
@@ -9,7 +9,7 @@
   },
   "2025": {
     "awards": [
-      { "playerSlug": "bram_deppenbroek", "flight": true, "bye": true },
+      { "playerSlug": "bram_deppenbroek", "champion": true, "flight": true, "bye": true },
       { "playerSlug": "jan_rijnbeek", "flight": true, "bye": true }
     ],
     "status": "completed",
@@ -17,7 +17,8 @@
   },
   "2026": {
     "awards": [
-      { "playerSlug": "jelle_zwaan", "flight": true, "bye": true }
+      { "playerSlug": "jelle_zwaan", "flight": true, "bye": true },
+      { "playerSlug": "tim_bunnik", "champion": true, "flight": true, "bye": true }
     ],
     "status": "ongoing",
     "bestOfCap": 7

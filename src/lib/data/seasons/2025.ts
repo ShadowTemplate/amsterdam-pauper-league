@@ -11,7 +11,7 @@ export const season2025: LeagueSeason = {
     byesUnlocked: 2,
   },
   standings: [
-    { position: 1, player: "Bram Deppenbroek", playerSlug: "bram_deppenbroek", points: 122, flight: true, bye: true, positionChange: 0 },
+    { position: 1, player: "Bram Deppenbroek", playerSlug: "bram_deppenbroek", points: 122, champion: true, flight: true, bye: true, positionChange: 0 },
     { position: 2, player: "Eef vV", playerSlug: "eef_vv", points: 106, positionChange: 0 },
     { position: 3, player: "Rob Lamers", playerSlug: "rob_lamers", points: 103, positionChange: 0 },
     { position: 4, player: "Tijmen van der Kamp", playerSlug: "tijmen_van_der_kamp", points: 100, positionChange: 0 },
