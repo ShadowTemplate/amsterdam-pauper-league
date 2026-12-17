@@ -197,6 +197,8 @@ def build_season(year: int, seasons_info: dict) -> dict:
         entry = {'player': player, 'playerSlug': slug, 'points': points}
         award = award_by_slug.get(slug)
         if award:
+            if award.get('champion'):
+                entry['champion'] = True
             if award.get('flight'):
                 entry['flight'] = True
             if award.get('bye'):
@@ -262,6 +264,8 @@ def render_season_ts(season: dict) -> str:
             f'playerSlug: {js_str(s["playerSlug"])}',
             f'points: {s["points"]}',
         ]
+        if s.get('champion'):
+            parts.append('champion: true')
         if s.get('flight'):
             parts.append('flight: true')
         if s.get('bye'):

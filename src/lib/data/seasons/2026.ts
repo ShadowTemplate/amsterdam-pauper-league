@@ -19,7 +19,7 @@ export const season2026: LeagueSeason = {
     { position: 6, player: "Jamie March", playerSlug: "jamie_march", points: 85, positionChange: -2 },
     { position: 7, player: "Eef vV", playerSlug: "eef_vv", points: 82, positionChange: -2 },
     { position: 8, player: "Simon Isphording", playerSlug: "simon_isphording", points: 81, positionChange: -2 },
-    { position: 9, player: "Tim Bunnik", playerSlug: "tim_bunnik", points: 81, positionChange: -2 },
+    { position: 9, player: "Tim Bunnik", playerSlug: "tim_bunnik", points: 81, champion: true, flight: true, bye: true, positionChange: -2 },
     { position: 10, player: "Gianvito Taneburgo", playerSlug: "gianvito_taneburgo", points: 80, positionChange: 2 },
     { position: 11, player: "Noah Westerweel", playerSlug: "noah_westerweel", points: 78, positionChange: -1 },
     { position: 12, player: "Vinícius Duarte", playerSlug: "vinicius_duarte", points: 78, positionChange: 1 },

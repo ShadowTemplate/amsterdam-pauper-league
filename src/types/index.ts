@@ -87,6 +87,8 @@ export interface LeagueStanding {
   player: string;
   playerSlug: string;
   points: number;
+  /** APL Champion (knockout winner) - not necessarily first in the standings. */
+  champion?: boolean;
   flight?: boolean;
   bye?: boolean;
   /** Position change after the most recent leg: positive = moved up, negative = down, 0 = held. Absent if there's no prior leg to compare to (e.g. their first leg). */

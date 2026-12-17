@@ -145,7 +145,9 @@ flight/bye, edit `data/seasons_info.json` for that year:
 (`generate_players.py` / `normalize_slug()` in `scripts/utils.py`). The
 *number* of byes unlocked (`stats.byesUnlocked`) is computed automatically
 from attendance by `generate_seasons.py` - this file only says *who* gets
-them, not how many are available. Re-run the pipeline after editing this too.
+them, not how many are available. Add `"champion": true` to mark the APL
+Champion (knockout winner), who gets the trophy icon even if not 1st in the
+standings. Re-run the pipeline after editing this too.
 
 ## 4. Verify and commit
 
